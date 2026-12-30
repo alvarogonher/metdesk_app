@@ -9,8 +9,8 @@ code.
 
 ## Deployment layout
 
-- **App:** `alvaro-metdesk-weather`
-- **URL:** https://alvaro-metdesk-weather-2397163036229818.aws.databricksapps.com
+- **App:** `metdesk-weather`
+- **URL:** https://metdesk-weather-2397163036229818.aws.databricksapps.com
 - **Workspace:** `https://octoenergy-data-services-prod.cloud.databricks.com` (default CLI profile `octoenergy-data-services-prod`)
 - **Source repository:** `https://github.com/alvarogonher/metdesk_app` (branch `main`)
 - **Secret scope:** `alvaro-metdesk-weather`
@@ -59,7 +59,7 @@ line) and redeploy:
 
 ```powershell
 ... | databricks secrets put-secret alvaro-metdesk-weather metdesk-token
-databricks apps deploy alvaro-metdesk-weather --git-branch main
+databricks apps deploy metdesk-weather --git-branch main
 ```
 
 ## Update and redeploy from this laptop
@@ -70,7 +70,7 @@ Push to GitHub `main`, then deploy that branch in Databricks:
 git add -A
 git commit -m "Describe change"
 git push origin main
-databricks apps deploy alvaro-metdesk-weather --git-branch main
+databricks apps deploy metdesk-weather --git-branch main
 ```
 
 The app uses the default CLI profile `octoenergy-data-services-prod`, whose
@@ -85,20 +85,20 @@ To configure the app from scratch (already done once):
 ```powershell
 databricks secrets create-scope alvaro-metdesk-weather
 # store token via stdin into alvaro-metdesk-weather / metdesk-token
-databricks apps create alvaro-metdesk-weather `
+databricks apps create metdesk-weather `
   --git-url https://github.com/alvarogonher/metdesk_app --git-provider gitHub `
   --git-branch main --description "MetDesk weather dashboard (Streamlit)"
 ```
 
 Then attach the secret resource (`metdesk-token`, scope
 `alvaro-metdesk-weather`, key `metdesk-token`, `READ`) and deploy with
-`databricks apps deploy alvaro-metdesk-weather --git-branch main`. A full
+`databricks apps deploy metdesk-weather --git-branch main`. A full
 replacement of the app config must include the resource list; otherwise the
 resource is cleared.
 
 ## Using the app
 
-Open the app from the Databricks workspace (Apps → `alvaro-metdesk-weather`)
+Open the app from the Databricks workspace (Apps → `metdesk-weather`)
 or its `*.databricksapps.com` URL and sign in with your Databricks account.
 Forecast checkpoints are written to the container's `/tmp/metdesk-cache` and
 mirrored to the Databricks workspace folder
