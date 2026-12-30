@@ -45,6 +45,7 @@ def cards(day,views,scopes=SCOPES):
 def run(day,shared,views):
     scopes=(shared['left'],shared['right'])
     st.markdown('### Weather overview')
+    grid(cards=cards(day,views,scopes),columns=2,show_revisions=shared['revisions'],show_levels=shared['levels'],key='weather-overview-cards',default=None)
     for metric,title in (('temperature','Temperature summaries'),('wind','Wind summaries'),('solar','Solar summaries')):
         with st.container(border=True,key='overview-'+metric+'-summaries'):
             st.markdown('**'+title+'**')
@@ -54,5 +55,4 @@ def run(day,shared,views):
                     descriptor=(views.get(metric) or {}).get('summaries',{}).get(scope)
                     if descriptor:copyable(**descriptor,key='overview-summary-'+metric+'-'+str(index)+'-'+scope,default=None)
                     else:st.caption('No selected EC ENS summary available.')
-    grid(cards=cards(day,views,scopes),columns=2,show_revisions=shared['revisions'],show_levels=shared['levels'],key='weather-overview-cards',default=None)
     st.caption('Weather charts reuse cached MetDesk data. NWE definitions are unchanged: Wind six-country, Solar five-country, temperature population-weighted.')

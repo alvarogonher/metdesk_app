@@ -11,7 +11,7 @@ from threading import RLock
 import os,re
 
 MAX_BYTES=8*1024*1024
-OWNED=re.compile(r'^(?:wind|solar|temperature)_\d{4}-\d{2}-\d{2}\.json\.gz$|^request_budget\.json$')
+OWNED=re.compile(r'^(?:wind|solar|temperature)_\d{4}-\d{2}-\d{2}\.json\.gz$|^(?:request_budget|schedule_state)\.json$')
 LOCK=RLock()
 _CLIENT=None
 

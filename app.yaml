@@ -1,7 +1,6 @@
 command:
-  - streamlit
-  - run
-  - app.py
+  - python
+  - run_app.py
 env:
   - name: METDESK_TOKEN
     valueFrom: metdesk-token
@@ -11,6 +10,12 @@ env:
     value: /tmp/metdesk-cache
   - name: METDESK_WORKSPACE_CACHE_DIR
     value: /Workspace/Users/alvaro.gonzalez@octoenergy.com/metdesk_cache
+  - name: METDESK_SCHEDULE_ENABLED
+    value: "1"
+  - name: METDESK_SCHEDULE_TIME
+    value: "07:00"
+  - name: METDESK_SCHEDULE_TZ
+    value: Europe/London
   - name: STREAMLIT_SERVER_ENABLE_CORS
     value: "false"
   - name: STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION

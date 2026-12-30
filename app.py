@@ -21,4 +21,6 @@ if (not all(getattr(comparison_app,flag,False) for flag in ('SCOPED_REFRESH_UI',
 
 import local_cache
 local_cache.bootstrap_once()
+import scheduled_refresh
+scheduled_refresh.ensure_started()
 comparison_app.run()

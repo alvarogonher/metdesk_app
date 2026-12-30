@@ -49,6 +49,19 @@ def load(path, modified):
     return backend.load_snapshot(path)
 
 
+def run_refresh(action):
+    """Serialize manual refreshes with the daily all-model scheduled refresh."""
+    import memory_store
+    lock=memory_store.get()['refresh_lock']
+    if not lock.acquire(blocking=False):
+        st.warning('A weather refresh is already running, including the daily scheduled all-model refresh. Try again when it finishes.')
+        return None
+    try:
+        return action()
+    finally:
+        lock.release()
+
+
 def plot(item, data, key, height=365, show_legend=True):
     fig=go.Figure(deepcopy(item["figure"]))
     fig.update_layout(height=height,autosize=True,paper_bgcolor="rgba(0,0,0,0)",legend_bgcolor="rgba(0,0,0,0)",showlegend=show_legend)
@@ -130,35 +143,41 @@ def run():
         if ec_refresh or all_refresh:
             st.session_state['weather_download_scope']='ec_ens' if ec_refresh else 'all'
             initial_load=not st.session_state.get('weather_catalog_had_data',False) or st.session_state.get('matrix_report_date')!=refresh_date.isoformat()
-            with st.spinner('Collecting '+('EC ENS only' if ec_refresh else 'all models')+' · core wind, solar and temperatures first, then members…'):
-                outcome=weather_refresh.collect(refresh_date,
-                    wind_members=st.session_state.get('selected_member_runs',[]),
-                    temperature_members=[v.split('|',1)[1] for v in st.session_state.get('selected_member_runs',[]) if v.startswith('eceps|')],
-                    solar_members=st.session_state.get('selected_member_runs',[]),
-                    models=('eceps',) if ec_refresh else None)
-            st.session_state['weather_refresh_result']=outcome
-            if outcome['results']['wind']['ok']:
-                st.session_state['pending_snapshot']=outcome['results']['wind']['path']
-                if initial_load:
-                    st.session_state['reset_runs_on_load']=True
-                    st.session_state['advanced_reset_pending']=True
-            if outcome['results']['temperature']['ok']:st.session_state.pop('temperature_signature',None)
-            if outcome['results']['solar']['ok']:
-                st.session_state['solar_pending_snapshot']=outcome['results']['solar']['path']
-                if initial_load:
-                    st.session_state['solar_reset_runs_on_load']=True
-            st.rerun()
+            def collect_refresh():
+                with st.spinner('Collecting '+('EC ENS only' if ec_refresh else 'all models')+' · core wind, solar and temperatures first, then members…'):
+                    return weather_refresh.collect(refresh_date,
+                        wind_members=st.session_state.get('selected_member_runs',[]),
+                        temperature_members=[v.split('|',1)[1] for v in st.session_state.get('selected_member_runs',[]) if v.startswith('eceps|')],
+                        solar_members=st.session_state.get('selected_member_runs',[]),
+                        models=('eceps',) if ec_refresh else None)
+            outcome=run_refresh(collect_refresh)
+            if outcome is not None:
+                st.session_state['weather_refresh_result']=outcome
+                if outcome['results']['wind']['ok']:
+                    st.session_state['pending_snapshot']=outcome['results']['wind']['path']
+                    if initial_load:
+                        st.session_state['reset_runs_on_load']=True
+                        st.session_state['advanced_reset_pending']=True
+                if outcome['results']['temperature']['ok']:st.session_state.pop('temperature_signature',None)
+                if outcome['results']['solar']['ok']:
+                    st.session_state['solar_pending_snapshot']=outcome['results']['solar']['path']
+                    if initial_load:
+                        st.session_state['solar_reset_runs_on_load']=True
+                st.rerun()
         if st.button('Load remaining members',key='resume_weather_members',width='stretch',disabled=refresh_date is None):
             import request_cache
             if not request_cache.can_request():
                 st.warning('Requests remain paused until '+request_cache.budget_status()['clockHourResetUTC']+'. No download was started.')
             else:
-                with st.spinner('Loading remaining member populations from cached runs; core forecasts are not refreshed…'):
-                    outcome=weather_refresh.resume_members(refresh_date,models=('eceps',) if st.session_state.get('weather_download_scope','ec_ens')=='ec_ens' else None)
-                st.session_state['weather_refresh_result']=outcome
-                for metric,prefix in (('wind',''),('solar','solar_')):
-                    if outcome['results'][metric]['ok']:st.session_state[prefix+'pending_snapshot']=outcome['results'][metric]['path']
-                st.rerun()
+                def resume_refresh():
+                    with st.spinner('Loading remaining member populations from cached runs; core forecasts are not refreshed…'):
+                        return weather_refresh.resume_members(refresh_date,models=('eceps',) if st.session_state.get('weather_download_scope','ec_ens')=='ec_ens' else None)
+                outcome=run_refresh(resume_refresh)
+                if outcome is not None:
+                    st.session_state['weather_refresh_result']=outcome
+                    for metric,prefix in (('wind',''),('solar','solar_')):
+                        if outcome['results'][metric]['ok']:st.session_state[prefix+'pending_snapshot']=outcome['results'][metric]['path']
+                    st.rerun()
         retrieval_status=st.container()
         outcome=st.session_state.get('weather_refresh_result')
         if outcome and refresh_date and outcome['date']==refresh_date.isoformat():

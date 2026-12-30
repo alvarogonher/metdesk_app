@@ -22,12 +22,19 @@ code.
 
 ## Files in the app source
 
-- `app.py` — Streamlit entry point (`streamlit run app.py` from this folder).
-- `app.yaml` — Databricks Apps runtime config: starts `streamlit run app.py`
+- `app.py` — Streamlit UI script (also runnable directly with
+  `streamlit run app.py` for local development).
+- `run_app.py` — production launcher used by `app.yaml`. It restores the shared
+  cache and starts the daily refresh scheduler before launching the Streamlit
+  server, so the schedule does not depend on a browser session being open.
+- `app.yaml` — Databricks Apps runtime config: starts `python run_app.py`
   on the runtime-provided port/address (`STREAMLIT_SERVER_PORT` and
   `STREAMLIT_SERVER_ADDRESS=0.0.0.0` are set automatically by Databricks Apps),
   maps the `metdesk-token` resource to `METDESK_TOKEN` with `valueFrom`, and
   disables Streamlit CORS/XSRF checks behind the Databricks Apps proxy.
+- `scheduled_refresh.py` — daily all-model refresh thread. `app.yaml` enables
+  it at `07:00 Europe/London`; the last attempt state is stored in
+  `schedule_state.json` in the cache directory and workspace cache folder.
 - `requirements.txt` — Python dependencies installed by Databricks Apps.
 - `metdesk_engine/` — the subset of the MetDesk collector engine the app uses
   plus the capacity reference JSON. `backend.engine_directory()` prefers the
@@ -100,6 +107,16 @@ refresh, app restart or redeploy restores the last validated forecasts
 automatically without contacting MetDesk. Restored forecasts keep their
 original retrieval timestamps; use **Refresh EC ENS only** or **Refresh all
 models** when you want newer data.
+
+While the app is running, `scheduled_refresh.py` automatically runs the same
+pipeline as **Refresh all models** once per local calendar day at
+`07:00 Europe/London` (configured by `METDESK_SCHEDULE_ENABLED`,
+`METDESK_SCHEDULE_TIME`, `METDESK_SCHEDULE_TZ` and optional
+`METDESK_SCHEDULE_CATCHUP_MINUTES`, default 120). The completed snapshots are
+published to the shared server cache for all users and mirrored to the
+workspace cache folder. The schedule state is saved in `schedule_state.json`
+so a restart does not repeat the same day's refresh; if the app restarts
+shortly after 07:00, the catch-up window still runs the missed refresh.
 
 No Linux system packages are needed; `tzdata` is already in `requirements.txt`.
 Databricks Apps runs Python 3.11 with up to 2 vCPU / 6 GB by default, which

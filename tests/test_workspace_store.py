@@ -42,7 +42,7 @@ class WorkspaceStoreTests(unittest.TestCase):
 
     def test_missing_directory_lists_empty_and_owned_names_are_strict(self):
         self.assertEqual(workspace_store.list_files('/Workspace/test/missing'),[])
-        for name in ('wind_2026-12-16.json.gz','solar_2026-12-16.json.gz','temperature_2026-12-16.json.gz','request_budget.json'):
+        for name in ('wind_2026-12-16.json.gz','solar_2026-12-16.json.gz','temperature_2026-12-16.json.gz','request_budget.json','schedule_state.json'):
             self.assertTrue(workspace_store.owned(name))
         for name in ('personal.json.gz','wind_2026-12-16.json.gz.tmp','temperature_2026-12-16.json','../wind_2026-12-16.json.gz'):
             self.assertFalse(workspace_store.owned(name))

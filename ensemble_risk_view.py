@@ -172,7 +172,9 @@ def run(day,shared,payloads,combined=None):
     st.caption('Descriptive ensemble member shares — not calibrated event, scarcity or price probabilities. Control excluded; no cross-model pooling or forecast stitching.')
     metrics=[m for m in risk.METRICS if m!='renewables']
     if st.session_state.get('risk_metric') not in metrics:st.session_state['risk_metric']='wind'
-    metric=st.selectbox('Risk weather metric',metrics,format_func=risk.METRICS.get,key='risk_metric')
+    metric_col,model_col,run_col,reference_col=st.columns(4,gap='small')
+    with metric_col:
+        metric=st.selectbox('Metric',metrics,format_func=risk.METRICS.get,key='risk_metric')
     allowed=('eceps',) if metric=='temperature' else risk.MODELS
     # Display selectors use cached exact runs, not a network request or a
     # dependency on the main chart's currently checked cells.
@@ -187,8 +189,7 @@ def run(day,shared,payloads,combined=None):
     if not models:
         st.info('No cached ensemble runs for this metric. Use an explicit refresh to load forecasts.');return
     if st.session_state.get('risk_model') not in models:st.session_state['risk_model']=models[0]
-    a,b,c=st.columns(3)
-    with a:model=st.selectbox('Risk ensemble model',models,format_func=backend.MODELS.get,key='risk_model')
+    with model_col:model=st.selectbox('Model',models,format_func=backend.MODELS.get,key='risk_model')
     issues=sorted((v.split('|',1)[1] for v in choices if v.startswith(model+'|')),reverse=True)
     defaults=default_runs(day,issues)
     defaults_signature=(2,day.isoformat(),metric,model,defaults)
@@ -201,7 +202,7 @@ def run(day,shared,payloads,combined=None):
     # None is Streamlit's "no widget selection" sentinel; do not use it as an
     # option value, or selecting it can unexpectedly select the first issue.
     current_options=issues+['']
-    with b:issue=st.selectbox('Risk current run',current_options,format_func=lambda i:charts.legend_run_id(i) if i else 'Today 0z unavailable — select cached run',key='risk_issue')
+    with run_col:issue=st.selectbox('Run',current_options,format_func=lambda i:charts.legend_run_id(i) if i else 'Today 0z unavailable — select cached run',key='risk_issue')
     earlier=[i for i in issues if issue and i<issue]
     options=earlier+['']
     signature=(2,metric,model,issue,tuple(earlier))
@@ -209,7 +210,7 @@ def run(day,shared,payloads,combined=None):
         st.session_state['risk_reference']=defaults[1] if defaults[1] in earlier else ''
         st.session_state['risk_reference_signature']=signature
     if st.session_state.get('risk_reference') not in options:st.session_state['risk_reference']=''
-    with c:reference_issue=st.selectbox('Risk comparison run',options,format_func=lambda i:charts.legend_run_id(i) if i else 'No comparison',key='risk_reference') or None
+    with reference_col:reference_issue=st.selectbox('Comparison run',options,format_func=lambda i:charts.legend_run_id(i) if i else 'No comparison',key='risk_reference') or None
     if st.session_state.get('risk_period_defaults_version')!=2:
         st.session_state['risk_period']='Tenors';st.session_state['risk_period_defaults_version']=2
     mode=st.radio('Risk period',('Tenors','Daily'),horizontal=True,key='risk_period')
