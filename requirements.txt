@@ -4,3 +4,4 @@ pandas>=2.2,<4
 numpy>=1.25,<3
 beautifulsoup4>=4.12,<5
 tzdata>=2024.1
+databricks-sdk>=0.30,<1

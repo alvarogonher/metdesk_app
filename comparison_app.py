@@ -192,10 +192,10 @@ def run():
         st.json(request_cache.budget_status())
         import metdesk_http
         st.json(metdesk_http.transport_status(backend.engine('run_weather')))
-    with st.sidebar.expander('Local restart cache',expanded=False):
+    with st.sidebar.expander('Restart cache',expanded=False):
         import local_cache
         cache_status=local_cache.status()
-        st.caption('Optional local forecast checkpoints, outside Git. Restoring does not contact MetDesk. Original timestamps and missing values are preserved; restored forecasts may be older than the newest provider run. Use explicit refresh for updates. One app server per cache directory.')
+        st.caption('Persistent forecast checkpoints synced to the configured Databricks workspace cache folder, outside Git. Restoring does not contact MetDesk. Original timestamps and missing values are preserved; restored forecasts may be older than the newest provider run. Use explicit refresh for updates. One app server per cache directory.')
         st.json(cache_status)
         for warning in cache_status.get('warnings',[]):st.warning(warning)
         if cache_status['enabled'] and cache_status.get('restored'):

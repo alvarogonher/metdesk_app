@@ -26,6 +26,7 @@ def temp():
 class LocalCacheTests(unittest.TestCase):
     def setUp(self):
         folder=TemporaryDirectory();self.addCleanup(folder.cleanup);self.root=Path(folder.name)
+        self.original_settings=local_cache.settings
         self.cfg={'enabled':True,'directory':str(self.root),'retentionHours':72}
         p=patch.object(local_cache,'settings',return_value=self.cfg);p.start();self.addCleanup(p.stop)
 
@@ -127,5 +128,50 @@ class LocalCacheTests(unittest.TestCase):
             path=self.root/('wind_2026-12-'+str(i+1).zfill(2)+'.json.gz');path.write_bytes(b'example')
         local_cache.prune()
         self.assertTrue(keep.exists());self.assertEqual(len(list(self.root.glob('wind_*.json.gz'))),4)
+
+    def test_settings_include_workspace_cache_directory(self):
+        with patch.dict(os.environ,{'METDESK_LOCAL_CACHE':'1','METDESK_LOCAL_CACHE_DIR':str(self.root),'METDESK_WORKSPACE_CACHE_DIR':'/Workspace/Users/test/metdesk_cache/'}):
+            cfg=self.original_settings()
+        self.assertTrue(cfg['enabled'])
+        self.assertEqual(cfg['workspace'],'/Workspace/Users/test/metdesk_cache')
+
+    def test_workspace_sync_survives_restart_and_prunes_remote_owned_files(self):
+        import workspace_store,time
+        remote={}
+        def upload(root,name,raw):
+            self.assertEqual(root,'/Workspace/test/cache');remote[name]=(raw,int(time.time()*1000))
+        def list_files(root):return [(name,len(raw),modified) for name,(raw,modified) in remote.items()]
+        def download(root,name):return remote[name][0]
+        def delete(root,name):remote.pop(name,None)
+        self.cfg['workspace']='/Workspace/test/cache'
+        data=wind()
+        with patch.object(workspace_store,'upload',side_effect=upload),patch.object(workspace_store,'list_files',side_effect=list_files),patch.object(workspace_store,'download',side_effect=download),patch.object(workspace_store,'delete',side_effect=delete):
+            self.assertTrue(local_cache.save('wind',data))
+            self.assertIn('wind_'+data['date']+'.json.gz',remote)
+            for path in self.root.iterdir():path.unlink()
+            store={'wind_lock':RLock()};budget=request_cache.new_state()
+            with patch.object(memory_store,'get',return_value=store),patch.object(request_cache,'state',return_value=budget),patch.object(backend,'_snapshots',OrderedDict()),patch.object(backend,'_published',[]),patch.object(backend,'_solar_snapshots',OrderedDict()),patch.object(backend,'_solar_published',[]),patch.object(temperature,'CACHE',OrderedDict()),patch.object(backend,'auth_header',side_effect=AssertionError('No auth/API')),patch.object(backend,'engine',side_effect=AssertionError('No engine/API')):
+                local_cache.bootstrap_once()
+                self.assertEqual(len(backend.snapshots()),1)
+                self.assertEqual(backend.load_snapshot(backend.snapshots()[0])['retrievedAt'],data['retrievedAt'])
+            base=int(time.time()*1000)-100000
+            for i in range(6):
+                remote['wind_2026-12-'+str(i+1).zfill(2)+'.json.gz']=(b'old',base+i*1000)
+            remote['personal.json.gz']=(b'keep',time.time()*1000)
+            local_cache.prune()
+            self.assertEqual(len([name for name in remote if name.startswith('wind_')]),4)
+            self.assertIn('personal.json.gz',remote)
+
+    def test_workspace_sync_failure_keeps_local_cache_without_leaking_details(self):
+        import workspace_store
+        data=wind();local_cache.save('wind',data)
+        self.cfg['workspace']='/Workspace/test/cache'
+        store={'wind_lock':RLock()};budget=request_cache.new_state()
+        with patch.object(workspace_store,'list_files',side_effect=RuntimeError('private token detail')),patch.object(memory_store,'get',return_value=store),patch.object(request_cache,'state',return_value=budget),patch.object(backend,'_snapshots',OrderedDict()),patch.object(backend,'_published',[]),patch.object(backend,'_solar_snapshots',OrderedDict()),patch.object(backend,'_solar_published',[]),patch.object(temperature,'CACHE',OrderedDict()),patch.object(backend,'auth_header',side_effect=AssertionError('No auth/API')),patch.object(backend,'engine',side_effect=AssertionError('No engine/API')):
+            local_cache.bootstrap_once()
+            warnings=store['local_cache_status']['warnings']
+            self.assertTrue(any('Workspace cache restore incomplete (RuntimeError)' in warning for warning in warnings))
+            self.assertFalse(any('private' in warning for warning in warnings))
+            self.assertEqual(len(backend.snapshots()),1)
 
 if __name__=='__main__':unittest.main()

@@ -1,7 +1,9 @@
-"""Optional local JSON/gzip checkpoint. Never credentials, HTTP bodies or pickle.
+"""Optional JSON/gzip checkpoint in a local directory, optionally synced to a
+Databricks workspace folder so it survives app restarts and deployments.
 
-One app server per cache directory. Git contains code, not this runtime store.
-Loading a checkpoint never contacts MetDesk and never changes issue timestamps.
+Never credentials, HTTP bodies or pickle. One app server per cache directory.
+Git contains code, not this runtime store. Loading a checkpoint never contacts
+MetDesk and never changes issue timestamps.
 """
 from copy import deepcopy
 from datetime import date,datetime,timedelta,timezone
@@ -29,8 +31,41 @@ def settings():
         except (OSError,ValueError,KeyError,TypeError):flag='0'
     enabled=flag.lower() in ('1','true','yes')
     # A cache must never sit in the source checkout, even with a bad override.
-    if root.is_relative_to(Path(__file__).resolve().parent.parent):enabled=False
-    return {'enabled':enabled,'directory':str(root),'retentionHours':RETENTION_HOURS}
+    if root.is_relative_to(Path(__file__).resolve().parent):enabled=False
+    workspace=os.environ.get('METDESK_WORKSPACE_CACHE_DIR','').strip().rstrip('/')
+    return {'enabled':enabled,'directory':str(root),'workspace':workspace,'retentionHours':RETENTION_HOURS}
+
+def _workspace(cfg):
+    return (cfg.get('workspace') or '').strip().rstrip('/')
+
+def _pull_workspace(cfg):
+    import workspace_store
+    root=_workspace(cfg)
+    if not root:return
+    directory=Path(cfg['directory']);directory.mkdir(parents=True,exist_ok=True)
+    errors=0
+    for name,size,_ in workspace_store.list_files(root):
+        if not workspace_store.owned(name):continue
+        if size is not None and size>workspace_store.MAX_BYTES:errors+=1;continue
+        try:raw=workspace_store.download(root,name)
+        except Exception:errors+=1;continue
+        if len(raw)>workspace_store.MAX_BYTES:errors+=1;continue
+        _atomic(directory/name,raw)
+    if errors:raise OSError('Workspace cache download incomplete')
+
+def _prune_workspace(root,cutoff):
+    import workspace_store
+    grouped={}
+    for name,_,modified in workspace_store.list_files(root):
+        if not re.fullmatch(r'(wind|solar|temperature)_\d{4}-\d{2}-\d{2}\.json\.gz',name):continue
+        metric=name.split('_',1)[0]
+        grouped.setdefault(metric,[]).append((name,modified or 0))
+    for items in grouped.values():
+        items.sort(key=lambda item:item[1],reverse=True)
+        for index,(name,modified) in enumerate(items):
+            if modified/1000.0<cutoff or index>=4:
+                try:workspace_store.delete(root,name)
+                except Exception:pass
 
 def _safe(value):
     if isinstance(value,dict):
@@ -103,7 +138,13 @@ def save(metric,data):
               'sha256':sha256(raw).hexdigest(),'payload':data}
     packed=gzip.compress(_json(envelope),compresslevel=1)
     if len(packed)>MAX_FILE_BYTES:raise ValueError('Compressed checkpoint too large')
-    with LOCK:_atomic(Path(cfg['directory'])/(metric+'_'+data['date']+'.json.gz'),packed)
+    path=Path(cfg['directory'])/(metric+'_'+data['date']+'.json.gz')
+    with LOCK:
+        _atomic(path,packed)
+        root=_workspace(cfg)
+        if root:
+            import workspace_store
+            workspace_store.upload(root,path.name,packed)
     return True
 
 def _read(path):
@@ -122,7 +163,8 @@ def _read(path):
 
 def save_current(outcome=None):
     """Save only completed published snapshots; failed refreshes keep prior files."""
-    if not settings()['enabled']:return []
+    cfg=settings()
+    if not cfg['enabled']:return []
     import backend,temperature
     warnings=[]
     for metric in ('wind','solar','temperature'):
@@ -140,7 +182,15 @@ def save_current(outcome=None):
             for data in items:save(metric,data)
         except Exception as error:warnings.append(metric.title()+' local checkpoint failed ('+type(error).__name__+'); RAM forecasts retained.')
     try:prune()
-    except OSError:warnings.append('Local cache cleanup unavailable; RAM forecasts retained.')
+    except Exception:warnings.append('Local cache cleanup unavailable; RAM forecasts retained.')
+    root=_workspace(cfg)
+    if root:
+        budget=Path(cfg['directory'])/'request_budget.json'
+        if budget.exists():
+            try:
+                import workspace_store
+                workspace_store.upload(root,'request_budget.json',budget.read_bytes())
+            except Exception:warnings.append('Request-budget workspace sync failed; RAM forecasts retained.')
     return warnings
 
 def prune():
@@ -154,6 +204,10 @@ def prune():
             try:
                 if path.stat().st_mtime<cutoff or index>=4:path.unlink()
             except OSError:pass
+    root=_workspace(cfg)
+    if root:
+        try:_prune_workspace(root,cutoff)
+        except Exception:pass
 
 def checkpoint_budget(store):
     cfg=settings()
@@ -192,6 +246,10 @@ def bootstrap_once():
     # Enabling on an already-running server should seed its RAM snapshots.
     # A cold restore must not recompress/rewrite the files it just loaded.
     had_ram=bool(backend.snapshots('wind') or backend.snapshots('solar') or temperature.CACHE)
+    root=_workspace(cfg)
+    if root:
+        try:_pull_workspace(cfg)
+        except Exception as error:status['warnings'].append('Workspace cache restore incomplete ('+type(error).__name__+'); using local checkpoints only.')
     try:restore_budget(request_cache.state())
     except Exception:
         # Corrupted same-hour budget must not become permission to download.
@@ -220,6 +278,7 @@ def bootstrap_once():
     try:checkpoint_budget(request_cache.state())
     except OSError:status['warnings'].append('Local request-budget checkpoint could not be written.')
     store['local_cache_status']=status
+    print('local_cache bootstrap:',{'enabled':cfg['enabled'],'workspace':bool(root),'restored':len(status['restored']),'skipped':status['skipped'],'warnings':status['warnings']},flush=True)
 
 def status():
     import memory_store

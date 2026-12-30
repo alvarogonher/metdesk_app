@@ -5,6 +5,12 @@ command:
 env:
   - name: METDESK_TOKEN
     valueFrom: metdesk-token
+  - name: METDESK_LOCAL_CACHE
+    value: "1"
+  - name: METDESK_LOCAL_CACHE_DIR
+    value: /tmp/metdesk-cache
+  - name: METDESK_WORKSPACE_CACHE_DIR
+    value: /Workspace/Users/alvaro.gonzalez@octoenergy.com/metdesk_cache
   - name: STREAMLIT_SERVER_ENABLE_CORS
     value: "false"
   - name: STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION

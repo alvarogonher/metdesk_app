@@ -16,6 +16,9 @@ code.
 - **Secret scope:** `alvaro-metdesk-weather`
 - **Secret key:** `metdesk-token`
 - **App resource key:** `metdesk-token` (`READ` on the scope)
+- **Persistent restart cache:** `/Workspace/Users/alvaro.gonzalez@octoenergy.com/metdesk_cache`
+  (workspace folder synced by the app service principal with `CAN_EDIT`; set
+  via `METDESK_WORKSPACE_CACHE_DIR` in `app.yaml`)
 
 ## Files in the app source
 
@@ -90,11 +93,13 @@ resource is cleared.
 
 Open the app from the Databricks workspace (Apps → `alvaro-metdesk-weather`)
 or its `*.databricksapps.com` URL and sign in with your Databricks account.
-The first load starts with an empty in-memory cache because forecast data are
-never stored in the source folder: choose the report date in the sidebar and
-click **Refresh EC ENS only** or **Refresh all models**. Databricks Apps
-restarts/redeploys clear RAM data; click Refresh again after a restart. Local
-cache checkpoints are disabled by default on the cloud.
+Forecast checkpoints are written to the container's `/tmp/metdesk-cache` and
+mirrored to the Databricks workspace folder
+`/Workspace/Users/alvaro.gonzalez@octoenergy.com/metdesk_cache`, so a page
+refresh, app restart or redeploy restores the last validated forecasts
+automatically without contacting MetDesk. Restored forecasts keep their
+original retrieval timestamps; use **Refresh EC ENS only** or **Refresh all
+models** when you want newer data.
 
 No Linux system packages are needed; `tzdata` is already in `requirements.txt`.
 Databricks Apps runs Python 3.11 with up to 2 vCPU / 6 GB by default, which
