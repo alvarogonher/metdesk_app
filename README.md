@@ -143,8 +143,8 @@ ephemeral hosting loses checkpoints on replacement unless a volume is provided.
 The app now bundles the required MetDesk engine scripts under
 `metdesk_engine/` (override with `METDESK_ENGINE_DIR` if desired) and reads
 `METDESK_TOKEN` from the environment or Streamlit secrets; see `DEPLOY.md` for
-the Databricks Apps deployment (token in a Databricks secret scope) and the
-Streamlit Community Cloud alternative.
+the Databricks Apps deployment from the workspace folder (token in a
+Databricks secret scope).
 
 The sidebar has a single **models × forecast runs** checkbox table:
 
