@@ -107,7 +107,7 @@ def run():
     .region{padding:5px 8px;border-radius:6px;font-size:1.05rem;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:6px}
     .flag{width:28px;height:19px;object-fit:contain;vertical-align:middle;border:1px solid #cbd5e1}
     .scope-row{display:flex;align-items:center;gap:6px;font-size:.82rem;margin:2px 0 12px}
-    .summary-scope-title{margin:2px 0 12px;font-size:.82rem;font-weight:700;line-height:1.2}
+    .summary-scope-title{display:flex;align-items:center;gap:6px;margin:2px 0 12px;font-size:.82rem;font-weight:700;line-height:1.2}
     .section-title{margin:0 0 12px;font-size:.95rem;font-weight:700;line-height:1.25;color:#172033}
     .uk{border-left:5px solid #2563eb;background:#eff6ff;color:#1e3a8a}
     .nwe{border-left:5px solid #2563eb;background:#eff6ff;color:#1e3a8a}

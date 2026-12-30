@@ -26,6 +26,11 @@ def empty_card(day,metric,title,unit,scope):
     return {'id':scope,'label':country_view.label(scope),'metric':metric,'unit':unit,
         'flag':country_view.flag_source(scope),'figure':json.loads(fig.to_json()),'notes':['Load cached inputs and select a supported exact run.']}
 
+def scope_title(scope):
+    label=country_view.label(scope)
+    return ('<div class="summary-scope-title"><img class="flag" alt="'+html.escape(label)+' flag" src="'
+        +country_view.flag_source(scope)+'"> '+html.escape(label)+'</div>')
+
 def cards(day,views,scopes=SCOPES):
     result=[]
     for metric,title,unit in WEATHER:
@@ -45,7 +50,7 @@ def run(day,shared,views):
             st.markdown('**'+title+'**')
             for index,(column,scope) in enumerate(zip(st.columns(2,gap='small'),scopes)):
                 with column:
-                    st.markdown('<div class="summary-scope-title">'+html.escape(country_view.label(scope))+'</div>',unsafe_allow_html=True)
+                    st.markdown(scope_title(scope),unsafe_allow_html=True)
                     descriptor=(views.get(metric) or {}).get('summaries',{}).get(scope)
                     if descriptor:copyable(**descriptor,key='overview-summary-'+metric+'-'+str(index)+'-'+scope,default=None)
                     else:st.caption('No selected EC ENS summary available.')

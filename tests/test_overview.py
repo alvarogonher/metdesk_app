@@ -16,6 +16,13 @@ class OverviewTests(unittest.TestCase):
         self.assertEqual([(c['weather'],c['scope']) for c in cards],[(weather,scope) for weather in ('temperature','wind','solar') for scope in ('GB_met_emb','NWE')])
         self.assertEqual(len({c['id'] for c in cards}),6)
         self.assertEqual([c['unit'] for c in cards],['°C','°C','GW','GW','GW','GW'])
+    def test_summary_titles_include_uk_and_eu_flags(self):
+        import country_view
+        for scope in ('GB_met_emb','NWE'):
+            title=overview_view.scope_title(scope)
+            self.assertIn('summary-scope-title',title)
+            self.assertIn(country_view.label(scope),title)
+            self.assertIn(country_view.flag_source(scope),title)
     def test_figures_are_exact_source_copies_and_source_not_mutated(self):
         views={m:{'cards':[{'id':s,'label':s,'metric':m,'figure':{'data':[{'y':[1.,None,2.]}],'layout':{}},'notes':[],'flag':'flag'} for s in ('GB_met_emb','NWE')]} for m in ('wind','solar','temperature')}
         before=deepcopy(views);cards=overview_view.cards(date(2026,12,15),views)
