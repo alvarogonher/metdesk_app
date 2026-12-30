@@ -95,6 +95,46 @@ def display_issue(issue, model):
     return utc_label(issue) if model=='magma' else charts.run_id(issue)
 
 
+def _as_date(value):
+    if isinstance(value,datetime):return value.date()
+    if isinstance(value,date):return value
+    if isinstance(value,str):
+        try:return date.fromisoformat(value[:10])
+        except ValueError:return None
+    return None
+
+
+def cached_report_dates():
+    dates=set()
+    for metric in ('wind','solar'):
+        for path in backend.snapshots(metric):
+            parts=Path(path).name.split('_')
+            if len(parts)<3 or parts[0]!=metric:continue
+            parsed=_as_date(parts[1])
+            if parsed:dates.add(parsed)
+    with temperature.LOCK:
+        for key in list(temperature.CACHE):
+            parsed=_as_date(str(key))
+            if parsed:dates.add(parsed)
+    return dates
+
+
+def report_dates(now=None):
+    """Return the displayed cache date and the manual refresh target date.
+
+    An internal weather_report_date override (tests / HTML export) pins both.
+    Otherwise the newest cached report date is displayed, while an explicit
+    manual refresh targets the current Europe/London report date.
+    """
+    current=now or datetime.now(timezone.utc)
+    if current.tzinfo is None:current=current.replace(tzinfo=timezone.utc)
+    today=current.astimezone(ZoneInfo('Europe/London')).date()
+    override=_as_date(st.session_state.get('weather_report_date'))
+    if override is not None:return override,override
+    dates=cached_report_dates()
+    return (max(dates) if dates else today),today
+
+
 def run():
     st.set_page_config(page_title="MetDesk | Countries",page_icon="🌬️",layout="wide",initial_sidebar_state="expanded")
     st.markdown('''<style>
@@ -137,15 +177,15 @@ def run():
     st.markdown('### Weather, runs & revisions')
     with st.sidebar:
         st.markdown('**Weather refresh · wind + solar + temperatures**')
-        refresh_date=st.date_input('Report date',None if 'weather_report_date' in st.session_state else datetime.now(ZoneInfo('Europe/London')).date(),max_value=datetime.now(ZoneInfo('Europe/London')).date(),key='weather_report_date')
-        ec_refresh=st.button('Refresh EC ENS only',type='primary',key='refresh_ec_ens',width='stretch',disabled=refresh_date is None)
-        all_refresh=st.button('Refresh all models',key='refresh_wind',width='stretch',disabled=refresh_date is None)
+        refresh_date,target_date=report_dates()
+        ec_refresh=st.button('Refresh EC ENS only',type='primary',key='refresh_ec_ens',width='stretch')
+        all_refresh=st.button('Refresh all models',key='refresh_wind',width='stretch')
         if ec_refresh or all_refresh:
             st.session_state['weather_download_scope']='ec_ens' if ec_refresh else 'all'
-            initial_load=not st.session_state.get('weather_catalog_had_data',False) or st.session_state.get('matrix_report_date')!=refresh_date.isoformat()
+            initial_load=not st.session_state.get('weather_catalog_had_data',False) or st.session_state.get('matrix_report_date')!=target_date.isoformat()
             def collect_refresh():
                 with st.spinner('Collecting '+('EC ENS only' if ec_refresh else 'all models')+' · core wind, solar and temperatures first, then members…'):
-                    return weather_refresh.collect(refresh_date,
+                    return weather_refresh.collect(target_date,
                         wind_members=st.session_state.get('selected_member_runs',[]),
                         temperature_members=[v.split('|',1)[1] for v in st.session_state.get('selected_member_runs',[]) if v.startswith('eceps|')],
                         solar_members=st.session_state.get('selected_member_runs',[]),
@@ -164,7 +204,7 @@ def run():
                     if initial_load:
                         st.session_state['solar_reset_runs_on_load']=True
                 st.rerun()
-        if st.button('Load remaining members',key='resume_weather_members',width='stretch',disabled=refresh_date is None):
+        if st.button('Load remaining members',key='resume_weather_members',width='stretch'):
             import request_cache
             if not request_cache.can_request():
                 st.warning('Requests remain paused until '+request_cache.budget_status()['clockHourResetUTC']+'. No download was started.')
@@ -180,7 +220,8 @@ def run():
                     st.rerun()
         retrieval_status=st.container()
         outcome=st.session_state.get('weather_refresh_result')
-        if outcome and refresh_date and outcome['date']==refresh_date.isoformat():
+        if outcome and (outcome['date']==target_date.isoformat()
+                or (outcome.get('mode')=='members_only' and outcome['date']==refresh_date.isoformat())):
             for warning in outcome.get('cacheWarnings',[]):st.warning(warning)
             for name,result in outcome['results'].items():
                 title={'wind':'Wind','solar':'Solar','temperature':'Temperature'}[name]
@@ -197,7 +238,6 @@ def run():
                         else:error_text=str(request_cache.LocalBudgetExceeded('provider' if status['pauseReason']=='provider_quota' else 'local'))
                     st.error(error_text+'; '+('existing cached forecasts retained.' if cached else 'no validated core forecast has been loaded for this date.'))
                 for warning in result.get('warnings',[]):st.warning(warning)
-    if refresh_date is None:st.info('Select a report date.');return
     import weather_controls
     shared,payloads,paths=weather_controls.render(refresh_date)
     with retrieval_status:
@@ -272,7 +312,7 @@ def wind_view(refresh_date,metric='wind',shared=None,payload=None,selected=None)
             if em not in backend.ENSEMBLE_KEYS or em not in selected_sources.get(member_issue,set()):continue
             saved=history.member_run(payload,member_issue,em)
             if not saved:
-                st.caption(backend.MODELS[em]+' '+charts.run_id(member_issue)+' '+metric+' members are not cached. Members load only for the latest available 0z refresh.');continue
+                st.caption(backend.MODELS[em]+' '+charts.run_id(member_issue)+' '+metric+' members are not cached. Members load at refresh for the latest and previous working-day 0z runs; switching views never fetches them.');continue
             audit=ensemble.population_audit(payload,member_issue,em)
             ids=audit['ids']+(['control'] if any('control' in pop for pop in saved.get('countryMembers',{}).values()) else [])
             ensemble_options.setdefault(em,{'runs':{}})['runs'][member_issue]={'members':ids,'spread':shared['spread'],'bands':shared['bands'],'median':shared['median']}

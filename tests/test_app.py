@@ -87,5 +87,39 @@ class CountriesAppTests(unittest.TestCase):
         self.assertEqual(len(frame),10)
         self.assertIn('background-color',app.tabs[1].dataframe[0].proto.arrow_data.styler.styles)
         self.assertTrue(any(b.label=='Download selected country/model revisions CSV' for b in app.get('download_button')))
+    def test_report_date_selector_removed_and_cached_date_auto_resolved(self):
+        from streamlit.testing.v1 import AppTest
+        with patch.object(temperature,'CACHE',{}),patch('local_cache.bootstrap_once'),patch.object(backend,'_solar_snapshots',OrderedDict()),patch.object(backend,'_solar_published',[]):
+            app=AppTest.from_file(str(backend.APP_DIR/'app.py'),default_timeout=120)
+            app.run()
+        self.assertFalse(app.exception,[e.message for e in app.exception])
+        self.assertEqual(len(app.date_input),0)
+        expanders=[getattr(item,'label','') for item in app.get('expander')]
+        self.assertFalse(any('report date' in str(label).lower() for label in expanders))
+        self.assertEqual(app.session_state['matrix_report_date'],'2026-12-07')
+        self.assertEqual(len(grid_args(app)['cards']),10)
+
+class ReportDateTests(unittest.TestCase):
+    def test_report_dates_use_cache_override_and_london_today(self):
+        from datetime import datetime,timezone
+        from unittest.mock import patch
+        import comparison_app
+        wind=Path('wind_2026-12-07_20261207T130000000000Z_abc.memory')
+        solar=Path('solar_2026-12-08_20261208T130000000000Z_abc.memory')
+        now=datetime(2026,12,30,12,0,tzinfo=timezone.utc)
+        state={}
+        with patch.object(comparison_app.st,'session_state',state),patch.object(comparison_app.temperature,'CACHE',{'2026-12-09T08:00:00Z':{}}):
+            with patch.object(comparison_app.backend,'snapshots',side_effect=lambda metric='wind':[wind] if metric=='wind' else [solar]):
+                self.assertEqual(comparison_app.report_dates(now=now),(date(2026,12,9),date(2026,12,30)))
+            with patch.object(comparison_app.backend,'snapshots',return_value=[wind]),patch.object(comparison_app.temperature,'CACHE',{}):
+                self.assertEqual(comparison_app.report_dates(now=now),(date(2026,12,7),date(2026,12,30)))
+            state['weather_report_date']=date(2026,12,14)
+            self.assertEqual(comparison_app.report_dates(now=now),(date(2026,12,14),date(2026,12,14)))
+            state['weather_report_date']='2026-12-13'
+            self.assertEqual(comparison_app.report_dates(now=now),(date(2026,12,13),date(2026,12,13)))
+            del state['weather_report_date']
+            with patch.object(comparison_app.backend,'snapshots',return_value=[]),patch.object(comparison_app.temperature,'CACHE',{}):
+                summer=datetime(2026,7,1,23,30,tzinfo=timezone.utc)
+                self.assertEqual(comparison_app.report_dates(now=summer),(date(2026,7,2),date(2026,7,2)))
 
 if __name__=='__main__':unittest.main()

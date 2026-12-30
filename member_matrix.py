@@ -64,7 +64,8 @@ def sync(state,data,plan=None):
     active_runs=set(state.get('selected_model_runs',[]))
     if reset_defaults:
         # Only the current report day's EC 0z is a member default; the previous
-        # working day is never selected (or loaded) unless the user picks it.
+        # working day's members are preloaded at refresh but never selected
+        # unless the user picks them explicitly.
         issues=(data['date']+'T00:00:00Z',)
         state['selected_member_runs']=sorted(key('eceps',issue) for issue in issues if key('eceps',issue) in caps and key('eceps',issue) in active_runs)
         if prior_defaults_version!=1 or requested_reset or date_changed:

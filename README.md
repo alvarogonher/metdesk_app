@@ -100,8 +100,13 @@ python -m venv .venv
 
 Use **Refresh EC ENS only** for EC Wind/Solar/Temperature means and members,
 or **Refresh all models** for the full listed model set. Both retain the
-report date plus three previous issue dates. **Load remaining members** follows
-your last download scope. Display selections never initiate API downloads.
+report date plus three previous issue dates, and preload ensemble members for
+the report-day 0z and previous working-day 0z runs without selecting them in
+Advanced. The sidebar has no Report date selector: the newest cached report
+date is shown automatically (Europe/London today when empty), while manual
+refresh targets the current Europe/London report date. **Load remaining
+members** follows your last download scope. Display selections never initiate
+API downloads.
 
 Forecasts normally live in RAM. Optional local checkpoints restore forecasts
 and members after server restarts, without API calls. Enable explicitly:
@@ -977,8 +982,9 @@ The active app no longer reads or writes saved forecast files. It needs **no
 Desktop archive, `weather_app/data` directory, database, S3 bucket or preloaded
 snapshot**. Old storage instructions below are historical and superseded.
 
-- Open the app and click **Refresh from MetDesk**. Choose a report date in the
-  collapsed **Forecast cache / report date** section if needed.
+- Open the app and click **Refresh from MetDesk**. The newest cached report
+  date is shown automatically; use the collapsed **Forecast cache** section to
+  switch between cached snapshots.
 - Refresh retrieves primary wind, exact historical runs and country data from
   MetDesk. A completed refresh is published to a process-wide memory cache.
 - Mean/history refresh stays explicit: opening/reloading does not call MetDesk.

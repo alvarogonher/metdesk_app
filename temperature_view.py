@@ -30,7 +30,7 @@ def run(day,shared=None):
     if (bands or median or members) and overlays:
         for issue in overlays:
             if issue not in picks or data['runs'][issue]['hasMembers']:continue
-            st.caption('Temperature members for '+charts.run_id(issue)+' are not cached. Members load only for the latest available 0z refresh; switching views never fetches them.')
+            st.caption('Temperature members for '+charts.run_id(issue)+' are not cached. Members load at refresh for the latest and previous working-day 0z runs; switching views never fetches them.')
     data=source.with_region(data)
     scope_summaries={country:source.summary(data,picks,country) for country in source.SCOPES}
     divergence=summary_copy.divergence_row(scope_summaries[left]['rows'],scope_summaries[right]['rows'],

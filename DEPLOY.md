@@ -106,7 +106,11 @@ mirrored to the Databricks workspace folder
 refresh, app restart or redeploy restores the last validated forecasts
 automatically without contacting MetDesk. Restored forecasts keep their
 original retrieval timestamps; use **Refresh EC ENS only** or **Refresh all
-models** when you want newer data.
+models** when you want newer data. The sidebar has no report-date selector:
+the newest cached report date is shown automatically, and manual refresh uses
+the current Europe/London report date. Default member loading covers the
+report-day 0z and previous working-day 0z runs without auto-selecting them in
+Advanced.
 
 While the app is running, `scheduled_refresh.py` automatically runs the same
 pipeline as **Refresh all models** once per local calendar day at

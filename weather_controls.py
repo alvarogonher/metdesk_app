@@ -31,7 +31,7 @@ def catalog(day,payloads,temp):
 def render(day):
     payloads={};paths={}
     with st.sidebar.expander('Weather controls · Wind / Solar / Temperatures',expanded=True):
-        with st.expander('Forecast cache / report date',expanded=False):
+        with st.expander('Forecast cache',expanded=False):
             for metric in ('wind','solar'):
                 prefix='' if metric=='wind' else 'solar_'
                 choices=[p for p in backend.snapshots(metric) if p.name.startswith(metric+'_'+day.isoformat()+'_')]

@@ -9,16 +9,36 @@ import member_loading
 import solar
 import request_cache
 import refresh_scope
+import selection
 from metdesk_http import safe_error
 
 if '_DEFER_MEMBERS' not in globals():
     _DEFER_MEMBERS=ContextVar('weather_defer_members',default=False)
 
 def latest_zero_issue(issues,report_date=None):
-    """Only the report day's newest 00z issue is eligible for default member loading."""
+    """Only the report day's newest 00z issue is eligible as the current 0z."""
     day=str(report_date)[:10] if report_date else None
     return next((issue for issue in sorted(issues,reverse=True)
                  if issue.endswith('T00:00:00Z') and (day is None or issue[:10]==day)),None)
+
+def previous_zero_issue(issues,report_date=None):
+    """The previous working day's exact 00z issue, when present in the data."""
+    if not report_date:return None
+    try:previous=selection.previous_working_day(str(report_date)[:10])
+    except ValueError:return None
+    issue=previous+'T00:00:00Z'
+    return issue if issue in issues else None
+
+def default_member_issues(issues,report_date=None):
+    """Current report-day 0z plus previous working-day 0z for member preloading.
+
+    Keep latest_zero_issue strict: without the report day's own 00z there is no
+    current-run substitute, so no default member batch starts.
+    """
+    latest=latest_zero_issue(issues,report_date)
+    if not latest:return []
+    previous=previous_zero_issue(issues,report_date)
+    return [latest]+([previous] if previous and previous!=latest else [])
 
 def prefetch_wind(path,requested=()):
     data=backend.load_snapshot(path);warnings=[];records=data.get('runHistory',{}).get('runs',{})
@@ -42,8 +62,8 @@ def prefetch_wind(path,requested=()):
         if not refresh_scope.includes(model):continue
         issues=[i for i,r in sorted(records.items(),reverse=True) if r['models'][model].get('issue')==i
             and any(v is not None for country in r['models'][model].get('countryRuns',{}).values() for v in country.get('values',[]))]
-        latest=latest_zero_issue(issues,data.get('date'))
-        missing=[latest] if latest and member_loading.needs_members(data,latest,model) else []
+        candidates=default_member_issues(issues,data.get('date'))
+        missing=[issue for issue in candidates if member_loading.needs_members(data,issue,model)]
         if not missing:continue
         if not request_cache.can_request():
             warnings.append('Quota safety pause; remaining '+title+' member runs are not loaded. Already cached means/members retained.');break
@@ -83,8 +103,7 @@ def temperature_task(report_date,requested):
 
 def prefetch_temperature(data):
     warnings=[]
-    latest=latest_zero_issue(data.get('runs',{}),data.get('date'))
-    for issue in ([latest] if latest else []):
+    for issue in default_member_issues(data.get('runs',{}),data.get('date')):
         record=data.get('runs',{}).get(issue)
         if not record or record.get('hasMembers'):continue
         if not request_cache.can_request():

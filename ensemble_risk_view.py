@@ -229,11 +229,11 @@ def run(day,shared,payloads,combined=None):
         st.info('No '+risk.METRICS[metric]+' inputs cached for this report date. Use the existing shared refresh when ready; this tab does not download forecasts.');return
     current=feed(issue);reference=feed(reference_issue) if reference_issue else None
     if not current['ids']:
-        st.info('No audited members cached for this exact model/run. Refresh from MetDesk loads members for the latest available 0z only. No fallback to another run.');
+        st.info('No audited members cached for this exact model/run. Refresh from MetDesk loads members for the latest and previous working-day 0z runs. No fallback to another run.');
         st.caption(current['audit']['note']);return
     if len(current['ids'])<10:st.caption('Small cached ensemble: '+str(len(current['ids']))+' members. Shares are coarse and spread may be unrepresentative; this is not a calibrated confidence estimate.')
     if reference and not reference['ids']:
-        st.info('No audited members cached for the selected comparison run. Current-run results are shown, but probability changes stay blank. Refresh from MetDesk loads members for the latest available 0z only; check any availability/quota warnings if this run remains missing.')
+        st.info('No audited members cached for the selected comparison run. Current-run results are shown, but probability changes stay blank. Refresh from MetDesk loads members for the latest and previous working-day 0z runs; check any availability/quota warnings if this run remains missing.')
     products=risk.periods(source,mode);daily_products=risk.periods(source,'Daily');tenors=tenor_products(source)
     pairs=[risk.tail_compare(current,reference,scope,products) for scope in scopes]
     distribution_periods=[risk.distribution_products(current,reference,scope,tenors) for scope in scopes]
