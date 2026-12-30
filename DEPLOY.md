@@ -8,10 +8,12 @@ secret scope, nothing secret in GitHub) or on **Streamlit Community Cloud**.
 ## What is in this repository
 
 - `app.py` — Streamlit entry point (`streamlit run app.py` from this folder).
-- `app.yaml` — Databricks Apps runtime config: starts Streamlit on
-  `$DATABRICKS_APP_PORT` / `0.0.0.0`, injects `METDESK_TOKEN` from the
-  Databricks app resource `metdesk-token`, and disables Streamlit CORS/XSRF
-  checks for the Databricks Apps reverse proxy.
+- `app.yaml` — Databricks Apps runtime config: starts `streamlit run app.py`
+  on the runtime-provided port/address (`STREAMLIT_SERVER_PORT` and
+  `STREAMLIT_SERVER_ADDRESS=0.0.0.0` are set automatically by Databricks Apps),
+  injects `METDESK_TOKEN` from the Databricks app resource `metdesk-token`,
+  and disables Streamlit CORS/XSRF checks for the Databricks Apps reverse
+  proxy.
 - `requirements.txt` — Python dependencies installed by the host.
 - `metdesk_engine/` — the subset of the MetDesk collector engine the app uses
   plus the capacity reference JSON. `backend.engine_directory()` prefers the
