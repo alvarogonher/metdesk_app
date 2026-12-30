@@ -17,7 +17,7 @@ code.
 - **Secret key:** `metdesk-token`
 - **App resource key:** `metdesk-token` (`READ` on the scope)
 - **Persistent restart cache:** `/Workspace/Users/alvaro.gonzalez@octoenergy.com/metdesk_cache`
-  (workspace folder synced by the app service principal with `CAN_EDIT`; set
+  (workspace folder synced by the app service principal with `CAN_MANAGE`; set
   via `METDESK_WORKSPACE_CACHE_DIR` in `app.yaml`)
 
 ## Files in the app source

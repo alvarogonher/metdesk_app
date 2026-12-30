@@ -120,7 +120,7 @@ class LocalCacheTests(unittest.TestCase):
         data=wind();outcome={'date':data['date'],'results':{'wind':{'ok':True,'path':'wind.memory'},'solar':{'ok':False},'temperature':{'ok':False}}}
         with patch.object(backend,'load_snapshot',return_value=data),patch.object(local_cache,'save',side_effect=OSError('private token detail')):
             warnings=local_cache.save_current(outcome)
-        self.assertEqual(len(warnings),1);self.assertNotIn('private',warnings[0]);self.assertIn('RAM forecasts retained',warnings[0])
+        self.assertEqual(len(warnings),1);self.assertNotIn('private',warnings[0]);self.assertIn('local checkpoint failed',warnings[0]);self.assertNotIn('retained',warnings[0])
 
     def test_prune_only_owned_dated_files_and_bounds_retention(self):
         keep=self.root/'personal.json.gz';keep.write_bytes(b'keep')

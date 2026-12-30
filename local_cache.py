@@ -180,9 +180,9 @@ def save_current(outcome=None):
                     data=backend.load_snapshot(path)
                     if data['date'] not in seen:items.append(data);seen.add(data['date'])
             for data in items:save(metric,data)
-        except Exception as error:warnings.append(metric.title()+' local checkpoint failed ('+type(error).__name__+'); RAM forecasts retained.')
+        except Exception as error:warnings.append(metric.title()+' local checkpoint failed ('+type(error).__name__+').')
     try:prune()
-    except Exception:warnings.append('Local cache cleanup unavailable; RAM forecasts retained.')
+    except Exception:warnings.append('Local cache cleanup unavailable.')
     root=_workspace(cfg)
     if root:
         budget=Path(cfg['directory'])/'request_budget.json'
@@ -190,7 +190,7 @@ def save_current(outcome=None):
             try:
                 import workspace_store
                 workspace_store.upload(root,'request_budget.json',budget.read_bytes())
-            except Exception:warnings.append('Request-budget workspace sync failed; RAM forecasts retained.')
+            except Exception:warnings.append('Request-budget workspace sync failed.')
     return warnings
 
 def prune():
