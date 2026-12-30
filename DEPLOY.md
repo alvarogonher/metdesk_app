@@ -2,16 +2,17 @@
 
 The app runs as a **Databricks App** in the **OctoEnergy data services prod**
 workspace (`https://octoenergy-data-services-prod.cloud.databricks.com`,
-workspace id `2397163036229818`). Its source lives in a workspace folder — no
-GitHub repository is required — and the MetDesk token lives in a Databricks
-secret scope, never in source code.
+workspace id `2397163036229818`). Its source lives in GitHub
+(`https://github.com/alvarogonher/mettest`, branch `main`) and deploys from
+Git; the MetDesk token lives in a Databricks secret scope, never in source
+code.
 
 ## Deployment layout
 
 - **App:** `alvaro-metdesk-weather`
 - **URL:** https://alvaro-metdesk-weather-2397163036229818.aws.databricksapps.com
 - **Workspace:** `https://octoenergy-data-services-prod.cloud.databricks.com` (default CLI profile `octoenergy-data-services-prod`)
-- **Workspace source folder:** `/Workspace/Users/alvaro.gonzalez@octoenergy.com/mettest`
+- **Source repository:** `https://github.com/alvarogonher/mettest` (branch `main`)
 - **Secret scope:** `alvaro-metdesk-weather`
 - **Secret key:** `metdesk-token`
 - **App resource key:** `metdesk-token` (`READ` on the scope)
@@ -48,27 +49,26 @@ line) and redeploy:
 
 ```powershell
 ... | databricks secrets put-secret alvaro-metdesk-weather metdesk-token
-databricks apps deploy alvaro-metdesk-weather
+databricks apps deploy alvaro-metdesk-weather --git-branch main
 ```
 
 ## Update and redeploy from this laptop
 
-The Databricks workspace folder is the deployment source. From this folder:
+Push to GitHub `main`, then deploy that branch in Databricks:
 
 ```powershell
-# Upload the app source (tracked files only if using a clean export)
-databricks sync --full . /Workspace/Users/alvaro.gonzalez@octoenergy.com/mettest
-
-# Build a snapshot and switch traffic
-databricks apps deploy alvaro-metdesk-weather
+git add -A
+git commit -m "Describe change"
+git push origin main
+databricks apps deploy alvaro-metdesk-weather --git-branch main
 ```
 
-`databricks apps deploy alvaro-metdesk-weather` uses the default CLI profile
-`octoenergy-data-services-prod` and the app's configured
-`default_source_code_path` (`/Workspace/Users/alvaro.gonzalez@octoenergy.com/mettest`).
-A full sync from this folder respects `.gitignore`, so `data/` and local
-secret/cache files are not uploaded; use a `git archive` export if you want to
-guarantee only tracked files are uploaded.
+The app uses the default CLI profile `octoenergy-data-services-prod`, whose
+host is `https://octoenergy-data-services-prod.cloud.databricks.com`, and
+pulls `https://github.com/alvarogonher/mettest` branch `main` into a
+deployment snapshot. Never commit `data/`, local caches, `.env` or
+`.streamlit/secrets.toml`; credentials live only in the Databricks secret
+scope.
 
 To configure the app from scratch (already done once):
 
@@ -76,15 +76,15 @@ To configure the app from scratch (already done once):
 databricks secrets create-scope alvaro-metdesk-weather
 # store token via stdin into alvaro-metdesk-weather / metdesk-token
 databricks apps create alvaro-metdesk-weather `
-  --description "MetDesk weather dashboard (Streamlit)"
-databricks sync --full . /Workspace/Users/alvaro.gonzalez@octoenergy.com/mettest
+  --git-url https://github.com/alvarogonher/mettest --git-provider gitHub `
+  --git-branch main --description "MetDesk weather dashboard (Streamlit)"
 ```
 
 Then attach the secret resource (`metdesk-token`, scope
-`alvaro-metdesk-weather`, key `metdesk-token`, `READ`) and set the app's
-`source_code_path` to `/Workspace/Users/alvaro.gonzalez@octoenergy.com/mettest`
-before deploying. A full replacement of the app config must include the
-resource list; otherwise the resource is cleared.
+`alvaro-metdesk-weather`, key `metdesk-token`, `READ`) and deploy with
+`databricks apps deploy alvaro-metdesk-weather --git-branch main`. A full
+replacement of the app config must include the resource list; otherwise the
+resource is cleared.
 
 ## Using the app
 
