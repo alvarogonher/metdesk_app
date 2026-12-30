@@ -1,0 +1,12 @@
+__pycache__/
+data/*.json
+.streamlit/secrets.toml
+*.log
+.env
+.env.*
+!.env.example
+cache/
+local_cache/
+*.json.gz
+request_budget.json
+*.tmp

@@ -1,0 +1,12 @@
+{
+  "asOf": "2026-06-30",
+  "publishedAt": "2026-09-01",
+  "publisher": "WindEurope",
+  "title": "Wind energy in Europe - Autumn 2026, Table 2, page 15",
+  "source": "https://windeurope.org/data/products/latest-wind-energy-data-for-europe-autumn-2026",
+  "pdf": "https://proceedings.windeurope.org/biplatform/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBbWdLIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--98f9224dddc205d0a638526b77f9c2e533fb1984/WindEurope-H1%202026%20Autumn%20Update.pdf",
+  "unit": "MW",
+  "definition": "Cumulative installed onshore plus offshore wind capacity, reported country totals",
+  "scopeCaveat": "External country-fleet weights; not verified as the exact MetDesk GB_met_emb or country-model capacity basis. UK country total may differ from a GB-only model footprint. Not a current December capacity estimate.",
+  "countries": {"UK": 33734, "IE": 5145, "FR": 26938, "DE": 80636, "NL": 11673, "BE": 5920, "DK": 8004}
+}

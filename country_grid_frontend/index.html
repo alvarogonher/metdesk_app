@@ -1,0 +1,307 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="plotly.min.js"></script><style>
+*{box-sizing:border-box}body{margin:0;background:transparent;font:12px system-ui;color:#172033}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.card{position:relative;min-width:0;min-height:0;background:#fff;border:1px solid #bfdbfe;border-radius:6px;overflow:hidden}
+.label{position:absolute;left:8px;right:32px;top:6px;z-index:2;display:flex;align-items:flex-start;gap:5px;font-weight:650;font-size:12px;line-height:1.15;pointer-events:none}
+.label img{width:24px;height:16px;flex:0 0 24px;object-fit:contain}.country-name{min-width:0;flex:1;overflow-wrap:anywhere}.note{color:#b45309;pointer-events:auto;font-weight:700;flex:0 0 auto}
+.expand{position:absolute;right:5px;top:3px;z-index:1002;border:0;border-radius:4px;background:#eff6ff;color:#1e40af;font-size:17px;cursor:pointer;padding:0 6px}
+.plot{height:100%;width:100%}.card.expanded{position:fixed;inset:0 1%;max-width:1280px;margin-inline:auto;z-index:2000;border:1px solid #60a5fa;border-radius:6px}
+body.has-expanded .card:not(.expanded){visibility:hidden}
+.card:not(.expanded) .legend{display:none!important}
+.card.expanded .label{font-size:13px;top:7px}.modebar{top:26px!important}
+.plot .bartext{font-weight:600!important;paint-order:stroke;stroke:#fff;stroke-width:1.5px;stroke-linejoin:round}
+</style></head><body><div id="grid" aria-label="UK, NWE and country wind chart grid"></div><script>
+const send=(type,extra={})=>window.parent.postMessage({isStreamlitMessage:true,type,...extra},'*');
+const storageKey='metdesk-country-expanded-v3:'+location.pathname;
+let entries=[],busy=false,queued=null,lastSignature=null,lastHeight=null,centerQueued=false,columns=3;
+let displayRevisions=true,displayLevels=true;
+let expandedId=sessionStorage.getItem(storageKey);
+const compactSizeKey='metdesk-country-compact-size-v13:'+location.pathname;
+let compactSize;try{compactSize=JSON.parse(sessionStorage.getItem(compactSizeKey)||'null');}catch{compactSize=null;}
+function viewport(){try{return window.parent.innerHeight;}catch{return screen.availHeight;}}
+function viewportKey(){try{return window.parent.innerWidth+'x'+window.parent.innerHeight;}catch{return screen.availWidth+'x'+screen.availHeight;}}
+// Shared per-card height, independent of captions, summaries and row count.
+function compactRowHeight(){return Math.max(215,Math.min(300,Math.round(viewport()*.27)));}
+function expandedHeight(){return Math.min(780,Math.max(360,Math.round(viewport()*.82)),Math.max(200,viewport()-100));}
+function frameHeight(height){if(lastHeight===height)return;lastHeight=height;send('streamlit:setFrameHeight',{height});}
+function saveExpanded(id){expandedId=id;if(id)sessionStorage.setItem(storageKey,id);else sessionStorage.removeItem(storageKey);}
+function rememberCompact(height){compactSize={height,viewport:viewportKey(),rows:Math.max(1,Math.ceil(entries.length/columns))};sessionStorage.setItem(compactSizeKey,JSON.stringify(compactSize));}
+function centerExpanded(){
+ if(!expandedId||centerQueued)return;centerQueued=true;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  centerQueued=false;if(!expandedId)return;
+  try{const frame=window.frameElement,box=frame?.getBoundingClientRect();
+   const target=box?(viewport()+60-box.height)/2:0;
+   if(box?.width>0&&box.height>0&&(box.top<64||box.bottom>viewport()-12||Math.abs(box.top-target)>24))frame.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'});
+  }catch{}
+ }));
+}
+function size(){
+ const rows=Math.max(1,Math.ceil(entries.length/columns));
+  if(compactSize?.viewport!==viewportKey()||compactSize?.rows!==rows)compactSize=null;
+  const natural=rows*compactRowHeight()+(rows-1)*5;
+  let visible=true;try{const frame=window.frameElement;visible=frame?frame.getBoundingClientRect().width>0:document.documentElement.clientWidth>0;}catch{}
+ if(expandedId&&!compactSize&&visible)rememberCompact(natural);
+ const height=expandedId?expandedHeight():(compactSize?.height??natural);
+ document.body.classList.toggle('has-expanded',!!expandedId);
+   const grid=document.getElementById('grid');grid.style.height=height+'px';grid.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';grid.style.gridTemplateRows='repeat('+rows+',minmax(0,1fr))';grid.dataset.columns=String(columns);grid.dataset.cardHeight=String(compactRowHeight());frameHeight(height+2);
+   if(visible)for(const entry of entries)if(entry.plot.getBoundingClientRect().width>0)resizeEntry(entry);
+  if(expandedId&&visible)centerExpanded();
+}
+async function resizeEntry(entry){
+ if(entry.resizing){entry.resizeAgain=true;return;}
+ entry.resizing=true;
+ try{do{
+  entry.resizeAgain=false;
+  await Plotly.Plots.resize(entry.plot);
+   await tenorDeltaLabels(entry,entry.item.id===expandedId,displayRevisions&&!!entry.item.figure.layout.xaxis2);
+   await tenorLevelLabels(entry,entry.item.id===expandedId,displayLevels&&!!entry.item.figure.layout.xaxis3);
+ }while(entry.resizeAgain);}finally{entry.resizing=false;}
+}
+async function tenorDeltaLabels(entry,expanded,revisions){
+ // Plotly can omit outside bar text on the short compact subplot, particularly
+ // after a hidden tab mounts. Explicit data-coordinate annotations stay visible
+ // in compact/expanded charts and follow each grouped bar's actual centre.
+  // The SAME explicit label renderer is used for every metric, including Wind.
+  let visible=true;try{visible=window.frameElement?window.frameElement.getBoundingClientRect().width>0:true;}catch{}
+  if(!visible)return;
+  // Hidden-tab text can have a cached zero-sized bounding box. Remove old
+  // delta annotations before re-adding them in a visible, resized subplot.
+  await Plotly.relayout(entry.plot,{annotations:(entry.plot.layout.annotations||[]).filter(a=>!String(a.name||'').startsWith('tenor-delta-value-'))});
+  if(revisions){
+   const values=entry.plot._fullData.filter(t=>t.type==='bar'&&t.yaxis==='y2'&&t.visible===true)
+    .flatMap(t=>Array.from(t.y||[])).filter(v=>typeof v==='number'&&Number.isFinite(v));
+   if(values.length){
+    const lo=Math.min(0,...values),hi=Math.max(0,...values);
+    // Reserve real pixels for OUTSIDE labels at both signed extremes. Merely
+    // adding a fixed % of data range is insufficient on compact 50px panels.
+    const labelPixels=(expanded?12:10)*1.3+10;
+    const bottomPixels=lo<0?labelPixels:4,topPixels=hi>0||hi===lo?labelPixels:4;
+    const panelPixels=entry.plot._fullLayout.yaxis2._length;
+    const scale=(hi-lo||.1)/Math.max(4,panelPixels-bottomPixels-topPixels);
+    await Plotly.relayout(entry.plot,{'yaxis2.range':[lo-scale*bottomPixels,hi+scale*topPixels],'yaxis2.autorange':false});
+   }
+  }
+  const annotations=(entry.plot.layout.annotations||[]).filter(a=>!String(a.name||'').startsWith('tenor-delta-value-'));
+ const suppress=[];
+ for(const [index,trace] of entry.plot._fullData.entries()){
+  if(trace.type!=='bar'||trace.yaxis!=='y2')continue;
+  suppress.push(index);
+  if(!revisions||trace.visible!==true)continue;
+  const points=entry.plot.calcdata[index]||[];
+  for(const [pointIndex,point] of points.entries()){
+   const value=trace.y?.[pointIndex];
+   if(typeof value!=='number'||!Number.isFinite(value))continue;
+   const centre=Number.isFinite(point.p0)&&Number.isFinite(point.p1)?(point.p0+point.p1)/2:point.p;
+   if(!Number.isFinite(centre))continue;
+   const color='#000000';
+   const digits=1;
+   const fallback=Math.abs(value)<.05?'0.0':(value>0?'+':'')+value.toFixed(digits);
+   annotations.push({name:'tenor-delta-value-'+index+'-'+pointIndex,xref:trace.xaxis||'x2',yref:'y2',x:centre,y:value,
+    text:trace.text?.[pointIndex]||fallback,showarrow:false,xanchor:'center',yanchor:value<0?'top':'bottom',
+    yshift:value<0?-6:6,font:{size:expanded?12:10,color},bgcolor:'rgba(0,0,0,0)',borderpad:1});
+  }
+ }
+  if(suppress.length)await Plotly.restyle(entry.plot,{textposition:'none'},suppress);
+  await Plotly.relayout(entry.plot,{annotations});
+   await correctValueLabelClearance(entry,'yaxis2','tenor-delta-value-');
+}
+async function correctValueLabelClearance(entry,axisName,prefix){
+   // Measure actual text, not Plotly's occasionally zero-height hidden-tab box.
+  const plotBox=entry.plot.getBoundingClientRect(),pixelScale=plotBox.height/entry.plot.clientHeight;
+  const adjustments={};
+  for(const [index,annotation] of (entry.plot.layout.annotations||[]).entries()){
+    if(!String(annotation.name||'').startsWith(prefix))continue;
+   const group=[...entry.plot.querySelectorAll('g.annotation')].find(g=>g.dataset.index===String(index));
+   const box=group?.querySelector('.annotation-text')?.getBoundingClientRect();
+   if(!box?.height||!pixelScale)continue;
+    const axis=entry.plot._fullLayout[axisName];
+   const end=plotBox.top+(axis._offset+axis.l2p(annotation.y))*pixelScale;
+   const gap=annotation.y<0?box.top-end:end-box.bottom;
+   if(gap<5*pixelScale){
+    const correction=Math.ceil((6*pixelScale-gap)/pixelScale);
+    adjustments['annotations['+index+'].yshift']=annotation.yshift+(annotation.y<0?-correction:correction);
+   }
+  }
+   if(Object.keys(adjustments).length)await Plotly.relayout(entry.plot,adjustments);
+}
+async function tenorLevelLabels(entry,expanded,levels){
+ let visible=true;try{visible=window.frameElement?window.frameElement.getBoundingClientRect().width>0:true;}catch{}
+ if(!visible)return;
+ const prefix='tenor-level-value-';
+ await Plotly.relayout(entry.plot,{annotations:(entry.plot.layout.annotations||[]).filter(a=>!String(a.name||'').startsWith(prefix))});
+ const eligible=t=>t.type==='bar'&&t.yaxis==='y3'&&t.visible===true&&(expanded||(t.opacity??1)>=1);
+ if(levels){
+  const values=entry.plot._fullData.filter(eligible).flatMap(t=>Array.from(t.y||[])).filter(v=>typeof v==='number'&&Number.isFinite(v));
+  if(values.length){
+   const lo=Math.min(0,...values),hi=Math.max(0,...values),labelPixels=(expanded?12:10)*1.3+10;
+   const bottomPixels=lo<0?labelPixels:4,topPixels=hi>0||hi===lo?labelPixels:4;
+   const scale=(hi-lo||.1)/Math.max(4,entry.plot._fullLayout.yaxis3._length-bottomPixels-topPixels);
+   await Plotly.relayout(entry.plot,{'yaxis3.range':[lo-scale*bottomPixels,hi+scale*topPixels],'yaxis3.autorange':false});
+  }
+ }
+ const annotations=(entry.plot.layout.annotations||[]).filter(a=>!String(a.name||'').startsWith(prefix));const suppress=[];
+ for(const [index,trace] of entry.plot._fullData.entries()){
+  if(trace.type!=='bar'||trace.yaxis!=='y3')continue;
+  suppress.push(index);
+  if(!levels||!eligible(trace))continue;
+  for(const [pointIndex,point] of (entry.plot.calcdata[index]||[]).entries()){
+   const value=trace.y?.[pointIndex];if(typeof value!=='number'||!Number.isFinite(value))continue;
+   const centre=Number.isFinite(point.p0)&&Number.isFinite(point.p1)?(point.p0+point.p1)/2:point.p;
+   if(!Number.isFinite(centre))continue;
+   annotations.push({name:prefix+index+'-'+pointIndex,xref:trace.xaxis||'x3',yref:'y3',x:centre,y:value,
+    text:Math.abs(value)<.05?'0.0':value.toFixed(1),showarrow:false,xanchor:'center',yanchor:value<0?'top':'bottom',
+    yshift:value<0?-6:6,font:{size:expanded?12:10,color:'#000000'},bgcolor:'rgba(0,0,0,0)',borderpad:1});
+  }
+ }
+ if(suppress.length)await Plotly.restyle(entry.plot,{textposition:'none'},suppress);
+ await Plotly.relayout(entry.plot,{annotations});
+ await fitCompactLevelLabelWidth(entry,expanded);
+ await correctValueLabelClearance(entry,'yaxis3',prefix);
+}
+async function fitCompactLevelLabelWidth(entry,expanded){
+ if(expanded)return;
+ const plotBox=entry.plot.getBoundingClientRect(),pixelScale=plotBox.width/entry.plot.clientWidth;
+ const axis=entry.plot._fullLayout.xaxis3;if(!axis)return;
+ const count=axis._categories?.length||1;
+ const available=axis._length/count*pixelScale-2;let widest=0;
+ const indices=[];
+ for(const [index,a] of (entry.plot.layout.annotations||[]).entries()){
+  if(!String(a.name||'').startsWith('tenor-level-value-'))continue;
+  indices.push(index);
+  const g=[...entry.plot.querySelectorAll('g.annotation')].find(g=>g.dataset.index===String(index));
+  widest=Math.max(widest,g?.querySelector('.annotation-text')?.getBoundingClientRect().width||0);
+ }
+ if(widest<=available||available<=0)return;
+ const size=Math.max(6,Math.floor(10*available/widest*10)/10),updates={};
+ for(const index of indices)updates['annotations['+index+'].font.size']=size;
+ await Plotly.relayout(entry.plot,updates);
+}
+function compactTenorTick(name){
+ return String(name).replace(/\s*·\s*earlier 0z/g,'').replace(/\s*\((?:Wk|WE)\d+\)/g,'')
+  .replace(/\s+covered/g,'*').replace('Bal-Wk','BW').replace('Wk+','W+').trim();
+}
+function panelDomains(expanded,revisions,levels){
+ // Expanded daily chart always gets60% of the plotting height whenever a
+ // tenor panel is enabled. The rest holds the smaller panels and label gaps.
+ if(expanded&&(revisions||levels)){
+  if(revisions&&levels)return {daily:[.4,1],revision:[.20,.32],level:[0,.12]};
+  if(revisions)return {daily:[.4,1],revision:[0,.30],level:[0,.001]};
+  return {daily:[.4,1],revision:[0,.001],level:[0,.30]};
+ }
+ return revisions&&levels?{daily:[.71,1],revision:[.32,.60],level:[0,.22]}:
+  revisions?{daily:[.41,1],revision:[0,.28],level:[0,.001]}:
+  levels?{daily:[.31,1],revision:[0,.001],level:[0,.19]}:
+  {daily:[0,1],revision:[0,.001],level:[0,.001]};
+}
+async function applyMode(entry){
+  const expanded=entry.item.id===expandedId;
+  const revisions=displayRevisions&&!!entry.item.figure.layout.xaxis2;
+  const levels=displayLevels&&!!entry.item.figure.layout.xaxis3;
+   const domain=panelDomains(expanded,revisions,levels);
+ entry.card.classList.toggle('expanded',expanded);
+ entry.button.textContent=expanded?'×':'⛶';
+ entry.button.setAttribute('aria-label',(expanded?'Close expanded ':'Expand ')+entry.item.label+' chart');
+   const layout={showlegend:expanded,'margin.t':expanded?82:42,'margin.b':expanded?40:22,
+   'margin.l':expanded?42:30,'legend.maxheight':expanded?52:90,
+   'xaxis.tickfont.size':expanded?10:7,'yaxis.tickfont.size':expanded?10:8,
+   'yaxis.domain':domain.daily};
+  if(entry.item.figure.layout.xaxis2){
+   const axis=entry.item.figure.layout.xaxis2;
+   layout['xaxis2.tickfont.size']=expanded?10:8;layout['yaxis2.tickfont.size']=expanded?10:8;
+    layout['xaxis2.ticktext']=expanded?entry.fullTenorTicks:(axis.tickvals||[]).map(compactTenorTick);
+   layout['xaxis2.visible']=revisions;layout['yaxis2.visible']=revisions;layout['yaxis2.domain']=domain.revision;
+   layout['xaxis2.showticklabels']=revisions&&(!levels||expanded);
+   layout['yaxis2.nticks']=expanded?3:2;
+  }
+  if(entry.item.figure.layout.xaxis3){
+   const axis=entry.item.figure.layout.xaxis3;
+   layout['xaxis3.tickfont.size']=expanded?10:8;layout['yaxis3.tickfont.size']=expanded?10:8;layout['yaxis3.nticks']=expanded?3:2;
+   layout['xaxis3.visible']=levels;layout['yaxis3.visible']=levels;layout['yaxis3.domain']=domain.level;
+    layout['xaxis3.ticktext']=expanded?entry.fullLevelTicks:(axis.tickvals||[]).map(compactTenorTick);
+   layout['xaxis.ticktext']=expanded?entry.fullDailyTicks:(entry.item.figure.layout.xaxis.tickvals||[]).map(day=>String(Number(String(day).slice(8,10))));
+    layout['yaxis2.title']={text:expanded?'':'Δ '+(entry.item.unit||'GW'),font:{size:6},standoff:1};
+    layout['yaxis3.title']={text:expanded?'':(entry.item.unit||'GW'),font:{size:6},standoff:1};
+    for(const [i,annotation] of (entry.item.figure.layout.annotations||[]).entries()){
+     const name=String(annotation.name||'');
+     if(name.startsWith('calendar-')||name==='country-revision-label'||name==='country-level-label')layout['annotations['+i+'].opacity']=expanded?entry.annotationOpacities[i]:0;
+     if(name.startsWith('country-revision-')){
+      layout['annotations['+i+'].visible']=revisions;
+      layout['annotations['+i+'].y']=name==='country-revision-label'?domain.revision[1]+.015:(domain.revision[0]+domain.revision[1])/2;
+     }
+     if(name.startsWith('country-level-')){
+      layout['annotations['+i+'].visible']=levels;
+      layout['annotations['+i+'].y']=name==='country-level-label'?domain.level[1]+.015:(domain.level[0]+domain.level[1])/2;
+     }
+    }
+  }
+  for(const [i,shape] of (entry.item.figure.layout.shapes||[]).entries()){
+   if(String(shape.xref).startsWith('x2'))layout['shapes['+i+'].visible']=revisions;
+   if(String(shape.xref).startsWith('x3'))layout['shapes['+i+'].visible']=levels;
+  }
+  await Plotly.relayout(entry.plot,layout);
+  const bars=entry.plot.data.map((trace,index)=>trace.type==='bar'?index:null).filter(index=>index!==null);
+  const active=bars.map(i=>entry.plot.data[i].yaxis==='y2'?revisions:entry.plot.data[i].yaxis==='y3'?levels:true);
+   if(bars.length)await Plotly.restyle(entry.plot,{visible:active,textposition:bars.map(i=>!expanded&&entry.plot.data[i].yaxis==='y3'&&(entry.plot.data[i].opacity??1)<1?'none':'outside'),'textfont.size':10,'textfont.color':'#000000','outsidetextfont.color':'#000000',texttemplate:'%{text}',constraintext:'none',cliponaxis:false,showlegend:active.map(show=>expanded&&show)},bars);
+    await tenorDeltaLabels(entry,expanded,revisions);
+    await tenorLevelLabels(entry,expanded,levels);
+}
+async function toggle(entry,event){
+ event?.stopPropagation();
+ // Persist the mode BEFORE changing iframe height. Streamlit can remount a
+ // component in response to layout/rerender events; only Close/Escape clears it.
+ if(!expandedId)rememberCompact(document.getElementById('grid').clientHeight);
+  saveExpanded(expandedId===entry.item.id?null:entry.item.id);
+  for(const item of entries)await applyMode(item);
+  size();
+}
+document.addEventListener('keydown',async event=>{
+ if(event.key!=='Escape'||!expandedId)return;
+ saveExpanded(null);for(const entry of entries)await applyMode(entry);size();
+});
+async function render(args){
+  busy=true;
+   try{
+    columns=args.columns===2?2:3;
+   displayRevisions=args.show_revisions!==false;displayLevels=args.show_levels!==false;
+  if(expandedId&&!args.cards.some(item=>item.id===expandedId))saveExpanded(null);
+  for(const entry of entries)Plotly.purge(entry.plot);
+  entries=[];const grid=document.getElementById('grid');grid.replaceChildren();
+  for(const item of args.cards){
+   const card=document.createElement('section');card.className='card';card.setAttribute('aria-label',item.label+' '+(item.metric||'wind')+' chart');
+   const label=document.createElement('div');label.className='label';
+    const flag=document.createElement('img');flag.src=item.flag;flag.alt=item.label+' flag';
+    const countryName=document.createElement('span');countryName.className='country-name';countryName.textContent=item.label;label.append(flag,countryName);
+   if(item.notes.length){const note=document.createElement('span');note.className='note';note.textContent='⚠';note.title=item.notes.join('\n');label.append(note);}
+   const button=document.createElement('button');button.className='expand';button.type='button';button.title='Expand chart with interactive legend';
+   const plot=document.createElement('div');plot.className='plot';card.append(label,button,plot);grid.append(card);
+   const entry={item,card,plot,button,fullDailyTicks:item.figure.layout.xaxis?.ticktext?.slice(),fullTenorTicks:item.figure.layout.xaxis2?.ticktext?.slice(),fullLevelTicks:item.figure.layout.xaxis3?.ticktext?.slice(),annotationOpacities:(item.figure.layout.annotations||[]).map(a=>a.opacity??1)};entries.push(entry);button.onclick=event=>toggle(entry,event);
+   await Plotly.newPlot(plot,item.figure.data,item.figure.layout,{responsive:true,displaylogo:false,displayModeBar:'hover'});
+   await applyMode(entry);
+   let updating=false;
+   plot.on('plotly_relayout',async event=>{
+    if(updating||expandedId)return;
+    const axes=['xaxis','yaxis','xaxis2','yaxis2','xaxis3','yaxis3'];
+    const zoomed=axes.some(axis=>event[axis+'.range']!==undefined||event[axis+'.range[0]']!==undefined);
+    const reset=axes.some(axis=>event[axis+'.autorange']===true);
+    if(!zoomed&&!reset)return;updating=true;
+    await Plotly.relayout(plot,{showlegend:false,'margin.t':42});updating=false;
+   });
+  }
+   grid.dataset.revisions=String(displayRevisions);grid.dataset.levels=String(displayLevels);
+   size();
+  }catch(error){document.getElementById('grid').textContent='Country charts unavailable: '+error.message;}
+ finally{busy=false;}
+}
+async function schedule(args){queued=args;if(busy)return;while(queued){const next=queued;queued=null;await render(next);}}
+window.addEventListener('message',event=>{
+ if(event.data.type!=='streamlit:render')return;
+  const signature=JSON.stringify([event.data.args.cards,event.data.args.show_revisions!==false,event.data.args.show_levels!==false,event.data.args.columns||3]);
+ if(signature===lastSignature){size();return;}
+ lastSignature=signature;schedule(event.data.args);
+});
+window.addEventListener('resize',size);try{window.parent.addEventListener('resize',size);}catch{}
+let observedWidth=null;new ResizeObserver(([entry])=>{const width=Math.round(entry.contentRect.width);if(width===observedWidth)return;observedWidth=width;if(width>0)size();}).observe(document.getElementById('grid'));
+try{let frameWidth=null;new ResizeObserver(([entry])=>{const width=Math.round(entry.contentRect.width);if(width===frameWidth)return;frameWidth=width;if(width>0)size();}).observe(window.frameElement);}catch{}
+send('streamlit:componentReady',{apiVersion:1});
+</script></body></html>
