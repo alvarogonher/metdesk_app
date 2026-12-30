@@ -239,12 +239,13 @@ def run():
                     st.error(error_text+'; '+('existing cached forecasts retained.' if cached else 'no validated core forecast has been loaded for this date.'))
                 for warning in result.get('warnings',[]):st.warning(warning)
     import weather_controls
-    shared,payloads,paths=weather_controls.render(refresh_date)
+    shared,payloads,paths=weather_controls.render(refresh_date,include_scope_selectors=False)
     with retrieval_status:
         st.markdown('**Last retrieved · UTC**')
         with temperature.LOCK:temperature_time=temperature.CACHE.get(refresh_date.isoformat(),{}).get('retrievedAt')
         value=latest_retrieval(payloads,temperature_time)
         st.markdown('**'+(utc_label(value).removesuffix(' UTC') if value else 'Not loaded')+'**')
+        shared['left'],shared['right']=weather_controls.scope_controls()
     with st.sidebar.expander('MetDesk API usage / safety',expanded=False):
         import request_cache
         st.caption('Local estimate for this app, across PowerGen and CWG; includes failed attempts. It is not the supplier account-wide meter. No requests are sent by opening this panel.')

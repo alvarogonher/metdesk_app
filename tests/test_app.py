@@ -47,6 +47,15 @@ class CountriesAppTests(unittest.TestCase):
             'Members shows every member of every run selected in Advanced. Bands and P50 remain independent. Most recent selected member run per model is blue; earlier selected runs are orange.'):
             self.assertNotIn(removed,captions)
         self.assertEqual([h.value for h in app.sidebar.subheader],['Models × forecast runs','Advanced × forecast runs'])
+    def test_country_and_region_selectors_sit_below_last_retrieved(self):
+        app=start()
+        items=list(app.sidebar.children.values())
+        status=next(item for item in items if any('Last retrieved' in m.value for m in getattr(item,'markdown',())))
+        self.assertEqual([s.key for s in status.selectbox],['country_choice','right_scope_choice'])
+        self.assertIn('Last retrieved',status.markdown[0].value)
+        controls=next(item for item in items if getattr(item,'label','').startswith('Weather controls'))
+        self.assertFalse(any(s.key in ('country_choice','right_scope_choice') for s in controls.selectbox))
+        self.assertLess(items.index(status),items.index(controls))
     def test_shared_summaries_and_ten_country_cards_remain(self):
         app=start();specs=[json.loads(c.proto.json_args) for c in app.tabs[1].get('component_instance')]
         self.assertEqual(len([s for s in specs if 'html' in s and 'text' in s]),2)

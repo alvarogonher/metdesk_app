@@ -28,7 +28,13 @@ def catalog(day,payloads,temp):
             if data.get(name):result[name]=data[name];break
     return result
 
-def render(day):
+def scope_controls():
+    a,b=st.columns(2,gap='small')
+    with a:left=st.selectbox('Country view',list(backend.DISPLAY_COUNTRIES),format_func=backend.DISPLAY_COUNTRIES.get,key='country_choice')
+    with b:right=st.selectbox('Region / country view',['NWE',*backend.DISPLAY_COUNTRIES],format_func=lambda c:'NWE ex-UK' if c=='NWE' else backend.DISPLAY_COUNTRIES[c],key='right_scope_choice')
+    return left,right
+
+def render(day,include_scope_selectors=True):
     payloads={};paths={}
     with st.sidebar.expander('Weather controls · Wind / Solar / Temperatures',expanded=True):
         with st.expander('Forecast cache',expanded=False):
@@ -71,9 +77,8 @@ def render(day):
         median=st.toggle('P50 median',key='member_median')
         options={'P5–P95':(5,95),'P10–P90':(10,90),'P25–P75':(25,75)}
         ranges=st.multiselect('Shaded member ranges',list(options),key='selected_band_ranges',disabled=not spread)
-        a,b=st.columns(2,gap='small')
-        with a:left=st.selectbox('Country view',list(backend.DISPLAY_COUNTRIES),format_func=backend.DISPLAY_COUNTRIES.get,key='country_choice')
-        with b:right=st.selectbox('Region / country view',['NWE',*backend.DISPLAY_COUNTRIES],format_func=lambda c:'NWE ex-UK' if c=='NWE' else backend.DISPLAY_COUNTRIES[c],key='right_scope_choice')
+        if include_scope_selectors:left,right=scope_controls()
+        else:left=right=None
         revisions=st.toggle('Tenor revisions',value=True,key='country_show_revisions')
         levels=st.toggle('Tenor levels',value=False,key='country_show_levels')
     return {'cells':list(state.get('selected_model_runs',[])),'member_runs':list(state.get('selected_member_runs',[])),
