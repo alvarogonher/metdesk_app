@@ -33,6 +33,7 @@ def catalog(data,plan=None,known_ids=None):
 
 
 DEFAULTS_VERSION=3
+DISPLAY_DEFAULTS_VERSION=4
 
 
 def sync(state,data,plan=None):
@@ -70,9 +71,9 @@ def sync(state,data,plan=None):
         state['selected_member_runs']=sorted(key('eceps',issue) for issue in issues if key('eceps',issue) in caps and key('eceps',issue) in active_runs)
         if prior_defaults_version!=1 or requested_reset or date_changed:
             state['member_band']=True;state['member_median']=False
-        state['member_curves']=True
+        state['member_curves']=False
         state['advanced_defaults_version']=DEFAULTS_VERSION
-        state['advanced_display_version']=3
+        state['advanced_display_version']=DISPLAY_DEFAULTS_VERSION
     else:
         if prior_defaults_version==2:
             # One-time migration from the old two-zero default: drop the
@@ -84,11 +85,11 @@ def sync(state,data,plan=None):
             if prior_issue!=today_issue and prior_key in chosen and (today_key in chosen or chosen=={prior_key}):
                 chosen.discard(prior_key);state['selected_member_runs']=sorted(chosen)
             state['advanced_defaults_version']=DEFAULTS_VERSION
-        if state.get('advanced_display_version')!=3:
-            # Apply the new Members default once without changing checked
-            # issues, percentile settings or a later explicit manual switch-off.
-            state['member_curves']=True
-            state['advanced_display_version']=3
+        if state.get('advanced_display_version')!=DISPLAY_DEFAULTS_VERSION:
+            # Apply the Members-off default once without changing checked
+            # issues, percentile settings or a later explicit manual switch-on.
+            state['member_curves']=False
+            state['advanced_display_version']=DISPLAY_DEFAULTS_VERSION
     permitted=set(caps)&active_runs
     old=set(state.get('selected_member_runs',[]));removed=old-permitted
     state['selected_member_runs']=sorted(old&permitted)

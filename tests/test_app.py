@@ -64,7 +64,7 @@ class CountriesAppTests(unittest.TestCase):
         self.assertEqual([c['id'] for c in grid['cards'][:2]],['GB_met_emb','NWE'])
         self.assertEqual(grid['cards'][-1]['id'],'IE')
         self.assertTrue(grid['show_revisions']);self.assertFalse(grid['show_levels'])
-        self.assertTrue(app.toggle(key='member_curves').value)
+        self.assertFalse(app.toggle(key='member_curves').value)
         self.assertTrue(app.toggle(key='member_band').value)
         self.assertFalse(app.toggle(key='member_median').value)
     def test_visibility_toggles_preserve_data_and_selected_runs(self):

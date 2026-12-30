@@ -220,6 +220,9 @@ class TemperatureTests(unittest.TestCase):
             app.session_state['weather_view']='Temperature';app.session_state['weather_report_date']=date(2026,12,14)
             app.run()
             self.assertFalse(app.exception,[e.message for e in app.exception])
+            self.assertFalse(app.toggle(key='member_curves').value)
+            app.toggle(key='member_curves').set_value(True).run()
+            self.assertFalse(app.exception,[e.message for e in app.exception])
             import json
             grid=next(json.loads(c.proto.json_args) for c in app.tabs[3].get('component_instance') if 'cards' in json.loads(c.proto.json_args))
             self.assertEqual(len(grid['cards']),10)

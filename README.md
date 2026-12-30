@@ -246,18 +246,19 @@ previous working-day EC ENS0z are selected by default**, when those exact runs
 are available and enabled in the forecast matrix. Saturday/Sunday/Monday use
 Friday as the previous working day. No missing default issue is substituted.
 
-Toggles are ordered **Percentile bands / Members / P50 median**. One Members
-toggle shows all audited member/control lines for every run selected in
-Advanced; off hides individual member lines. The former Recent/All split has
-been removed. Bands and P50 remain independent. Most recent selected member
-overlays are blue, older selected runs orange; means retain model colours.
-Individual perturbed member opacity is now .25 (lighter); bands/P50 unchanged.
+Toggles are ordered **Percentile bands / Members / P50 median**, with Members
+off by default. One Members toggle shows all audited member/control lines for
+every run selected in Advanced; off hides individual member lines. The former
+Recent/All split has been removed. Bands and P50 remain independent. Most recent
+selected member overlays are blue, older selected runs orange; means retain
+model colours. Individual perturbed member opacity is now .25 (lighter);
+bands/P50 unchanged.
 
 Checking more Advanced cells does not override display preferences. Defaults
 apply once on a new session/date or explicit refresh, not on ordinary widget
-reruns; the new two-run defaults migrate existing sessions once. The existing
-Members keeps the member_curves key. Existing split-toggle preferences migrate
-once, preserving an enabled state if either previous switch was on.
+reruns. The existing Members toggle keeps the member_curves key; existing
+sessions migrate once to the off default, and later explicit manual switches
+are preserved.
 Each visible run uses all audited members, including its separately styled
 control; there is no individual-member picker. Checking an Advanced cell
 visibly checks only its corresponding forecast cell. Missing members are

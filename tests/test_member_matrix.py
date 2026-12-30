@@ -105,7 +105,7 @@ class MemberMatrixTests(unittest.TestCase):
         caps,_=mm.sync(state,data,plan)
         self.assertEqual(state['selected_member_runs'],[mm.key('eceps',data['issues']['eceps']['t00'])])
         self.assertTrue(state['member_band'])
-        self.assertFalse(state['member_median']);self.assertTrue(state['member_curves'])
+        self.assertFalse(state['member_median']);self.assertFalse(state['member_curves'])
         self.assertNotIn('all_member_curves',state)
         self.assertEqual(state['selected_band_ranges'],['P5–P95','P10–P90','P25–P75'])
         mm.apply_event(state,caps,{'epoch':state['member_matrix_epoch'],'eventId':'uncheck-default','selected':[]})
@@ -123,7 +123,7 @@ class MemberMatrixTests(unittest.TestCase):
             state={'selected_model_runs':list(caps)}
             with patch.object(mm,'catalog',return_value=caps):mm.sync(state,data)
             self.assertEqual(state['selected_member_runs'],[mm.key('eceps',day+'T00:00:00Z')])
-            self.assertTrue(state['member_curves']);self.assertNotIn('all_member_curves',state)
+            self.assertFalse(state['member_curves']);self.assertNotIn('all_member_curves',state)
 
     def test_old_two_zero_session_default_drops_previous_day_once(self):
         data,_=sample();prior=selection.previous_working_day(data['date'])+'T00:00:00Z'
@@ -144,25 +144,25 @@ class MemberMatrixTests(unittest.TestCase):
         mm.sync(state,data)
         self.assertEqual(state['advanced_defaults_version'],3)
         self.assertEqual(state['selected_member_runs'],[mm.key('eceps',data['issues']['eceps']['t00'])])
-        self.assertTrue(state['member_curves']);self.assertNotIn('all_member_curves',state)
+        self.assertFalse(state['member_curves']);self.assertNotIn('all_member_curves',state)
         self.assertFalse(state['member_band']);self.assertTrue(state['member_median'])
-        state.update(member_curves=False,selected_member_runs=[])
+        state.update(member_curves=True,selected_member_runs=[])
         mm.sync(state,data)
-        self.assertFalse(state['member_curves'])
+        self.assertTrue(state['member_curves'])
         self.assertEqual(state['selected_member_runs'],[])
 
     def test_members_default_migrates_once_without_changing_selected_issues(self):
         data,plan=sample();state={'selected_model_runs':list(run_matrix.available(data))}
         mm.sync(state,data,plan)
         selected=list(state['selected_member_runs'])
-        state.update(advanced_display_version=2,member_curves=False,member_band=False,member_median=True)
-        mm.sync(state,data,plan)
-        self.assertTrue(state['member_curves'])
-        self.assertEqual(state['selected_member_runs'],selected)
-        self.assertFalse(state['member_band']);self.assertTrue(state['member_median'])
-        state['member_curves']=False
+        state.update(advanced_display_version=3,member_curves=True,member_band=False,member_median=True)
         mm.sync(state,data,plan)
         self.assertFalse(state['member_curves'])
+        self.assertEqual(state['selected_member_runs'],selected)
+        self.assertFalse(state['member_band']);self.assertTrue(state['member_median'])
+        state['member_curves']=True
+        mm.sync(state,data,plan)
+        self.assertTrue(state['member_curves'])
 
     def test_display_preferences_only_reset_once_on_migration(self):
         data,plan=sample();state={'member_band':True,'member_median':True}

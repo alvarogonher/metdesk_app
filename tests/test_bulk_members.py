@@ -110,13 +110,13 @@ class BulkMemberTests(unittest.TestCase):
         with patch.object(weather_refresh,'wind_task',side_effect=task('wind',Path('wind.memory'))),patch.object(weather_refresh,'solar_task',side_effect=task('solar',Path('solar.memory'))),patch.object(weather_refresh,'temperature_task',side_effect=task('temperature',{})):
             result=weather_refresh.collect(date(2026,12,15))
         self.assertEqual(order,['wind','solar','temperature']);self.assertTrue(all(r['ok'] for r in result['results'].values()))
-    def test_single_member_toggle_migration_preserves_enabled_previous_all_mode(self):
+    def test_single_member_toggle_migration_applies_members_off_default(self):
         data=cached_fixture();issue=max(data['runHistory']['runs'])
         state={'selected_model_runs':list(run_matrix.available(data)),'selected_member_runs':['eceps|'+issue],
             'member_matrix_version':3,'advanced_defaults_version':2,'advanced_display_version':3,
             'member_curves':False,'all_member_curves':True}
         member_matrix.sync(state,data)
-        self.assertTrue(state['member_curves']);self.assertNotIn('all_member_curves',state)
+        self.assertFalse(state['member_curves']);self.assertNotIn('all_member_curves',state)
         self.assertEqual(state['selected_member_runs'],['eceps|'+issue])
 
 if __name__=='__main__':unittest.main()

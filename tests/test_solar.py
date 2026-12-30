@@ -75,7 +75,7 @@ class SolarTests(unittest.TestCase):
         grid=next(s for s in specs if 'cards' in s)
         self.assertEqual(len(grid['cards']),10);self.assertTrue(all(c['metric']=='solar' for c in grid['cards']))
         self.assertTrue(grid['show_revisions']);self.assertFalse(grid['show_levels'])
-        self.assertTrue(app.toggle(key='member_curves').value)
+        self.assertFalse(app.toggle(key='member_curves').value)
         self.assertTrue(all(s['text'].startswith('Solar update ☀️') for s in specs if 'text' in s))
         bars=[t for c in grid['cards'] for t in c['figure']['data'] if t.get('yaxis')=='y2' and t['type']=='bar']
         self.assertTrue(bars)
