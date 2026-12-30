@@ -3,7 +3,7 @@
 The app runs as a **Databricks App** in the **OctoEnergy data services prod**
 workspace (`https://octoenergy-data-services-prod.cloud.databricks.com`,
 workspace id `2397163036229818`). Its source lives in GitHub
-(`https://github.com/alvarogonher/mettest`, branch `main`) and deploys from
+(`https://github.com/alvarogonher/metdesk_app`, branch `main`) and deploys from
 Git; the MetDesk token lives in a Databricks secret scope, never in source
 code.
 
@@ -12,7 +12,7 @@ code.
 - **App:** `alvaro-metdesk-weather`
 - **URL:** https://alvaro-metdesk-weather-2397163036229818.aws.databricksapps.com
 - **Workspace:** `https://octoenergy-data-services-prod.cloud.databricks.com` (default CLI profile `octoenergy-data-services-prod`)
-- **Source repository:** `https://github.com/alvarogonher/mettest` (branch `main`)
+- **Source repository:** `https://github.com/alvarogonher/metdesk_app` (branch `main`)
 - **Secret scope:** `alvaro-metdesk-weather`
 - **Secret key:** `metdesk-token`
 - **App resource key:** `metdesk-token` (`READ` on the scope)
@@ -65,7 +65,7 @@ databricks apps deploy alvaro-metdesk-weather --git-branch main
 
 The app uses the default CLI profile `octoenergy-data-services-prod`, whose
 host is `https://octoenergy-data-services-prod.cloud.databricks.com`, and
-pulls `https://github.com/alvarogonher/mettest` branch `main` into a
+pulls `https://github.com/alvarogonher/metdesk_app` branch `main` into a
 deployment snapshot. Never commit `data/`, local caches, `.env` or
 `.streamlit/secrets.toml`; credentials live only in the Databricks secret
 scope.
@@ -76,7 +76,7 @@ To configure the app from scratch (already done once):
 databricks secrets create-scope alvaro-metdesk-weather
 # store token via stdin into alvaro-metdesk-weather / metdesk-token
 databricks apps create alvaro-metdesk-weather `
-  --git-url https://github.com/alvarogonher/mettest --git-provider gitHub `
+  --git-url https://github.com/alvarogonher/metdesk_app --git-provider gitHub `
   --git-branch main --description "MetDesk weather dashboard (Streamlit)"
 ```
 
