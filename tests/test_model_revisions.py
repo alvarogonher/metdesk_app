@@ -41,6 +41,16 @@ class ModelRevisionTableTests(unittest.TestCase):
         self.assertEqual(style._display_funcs[(0,1)](1.),'🟢 +1.0')
         self.assertEqual(style._display_funcs[(3,1)](float('nan')),'Unavailable')
 
+    def test_solar_styler_uses_same_green_positive_red_negative_markers_and_scale(self):
+        frame=pd.DataFrame({'Country':['UK','France'],'A':[1.,-1.]})
+        wind=model_revisions.styled(frame,['A'],metric='wind');solar=model_revisions.styled(frame,['A'],metric='solar')
+        computed=solar._compute()
+        self.assertEqual(computed.ctx[(0,1)],wind._compute().ctx[(0,1)])
+        self.assertEqual(computed.ctx[(1,1)],wind._compute().ctx[(1,1)])
+        self.assertEqual(solar._display_funcs[(0,1)](1.),'🟢 +1.0')
+        self.assertEqual(solar._display_funcs[(1,1)](-1.),'🔴 -1.0')
+        self.assertEqual(solar._display_funcs[(0,1)](0.),'⚪ 0.0')
+
     def table(self,**kwargs):
         data,plans,sections=build(**kwargs)
         products=[section['product'] for section in sections]

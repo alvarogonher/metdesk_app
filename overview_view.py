@@ -11,10 +11,13 @@ import streamlit as st
 import streamlit.components.v1 as components
 import backend,charts,country_grid,country_view
 
-grid=components.declare_component('metdesk_weather_overview_grid_v2',path=country_grid.frontend_path())
+grid=components.declare_component('metdesk_weather_overview_grid_v3',path=country_grid.frontend_path())
 copyable=components.declare_component('metdesk_weather_overview_summary_v2',path=str(backend.APP_DIR/'summary_frontend'))
 SCOPES=('GB_met_emb','NWE')
 WEATHER=(('temperature','Temperature','°C'),('wind','Wind','GW'),('solar','Solar','GW'))
+# Overview has fewer, wider cards than the country grids; scale their shared
+# row height up a little without changing the source tabs' compact layout.
+CHART_SCALE=1.25
 
 def empty_card(day,metric,title,unit,scope):
     dates=[(day+timedelta(days=i)).isoformat() for i in range(1,15)]
@@ -45,7 +48,7 @@ def cards(day,views,scopes=SCOPES):
 def run(day,shared,views):
     scopes=(shared['left'],shared['right'])
     st.markdown('### Weather overview')
-    grid(cards=cards(day,views,scopes),columns=2,show_revisions=shared['revisions'],show_levels=shared['levels'],key='weather-overview-cards',default=None)
+    grid(cards=cards(day,views,scopes),columns=2,chart_scale=CHART_SCALE,show_revisions=shared['revisions'],show_levels=shared['levels'],key='weather-overview-cards',default=None)
     for metric,title in (('temperature','Temperature summaries'),('wind','Wind summaries'),('solar','Solar summaries')):
         with st.container(border=True,key='overview-'+metric+'-summaries'):
             st.markdown('**'+title+'**')

@@ -11,12 +11,14 @@ class TemperatureTableTests(unittest.TestCase):
         self.assertEqual(table.number(0),'0.0')
         self.assertEqual(table.formatted(None),'Unavailable')
         self.assertEqual(table.formatted(float('nan')),'Unavailable')
-    def test_warmer_red_cooler_blue_and_symmetric_white_zero(self):
-        self.assertTrue(table.formatted(1).startswith('🔴'))
-        self.assertTrue(table.formatted(-1).startswith('🔵'))
+    def test_green_positive_red_negative_and_symmetric_white_zero(self):
+        self.assertTrue(table.formatted(1).startswith('🟢'))
+        self.assertTrue(table.formatted(-1).startswith('🔴'))
+        self.assertTrue(table.formatted(0).startswith('⚪'))
         self.assertIn('#ffffff',table.gradient(0,2))
-        self.assertIn('#f8696b',table.gradient(2,2))
-        self.assertIn('#63a0e6',table.gradient(-2,2))
+        self.assertIn('#63be7b',table.gradient(2,2))
+        self.assertIn('#f8696b',table.gradient(-2,2))
+        self.assertNotIn('#63a0e6',table.gradient(-2,2))
         self.assertIn('#f1f3f5',table.gradient(None,2))
     def test_styler_retains_raw_values_and_uses_one_scale(self):
         frame=pd.DataFrame({'Country':['UK','NWE ex-UK'],'WE':[.345,-.567],'Wk+1':[2.,None]})

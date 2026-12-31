@@ -14,18 +14,18 @@ body.has-expanded .card:not(.expanded){visibility:hidden}
 const send=(type,extra={})=>window.parent.postMessage({isStreamlitMessage:true,type,...extra},'*');
 const storageKey='metdesk-country-expanded-v3:'+location.pathname;
 let entries=[],busy=false,queued=null,lastSignature=null,lastHeight=null,centerQueued=false,columns=3;
-let displayRevisions=true,displayLevels=true;
+let displayRevisions=true,displayLevels=true,compactScale=1;
 let expandedId=sessionStorage.getItem(storageKey);
 const compactSizeKey='metdesk-country-compact-size-v13:'+location.pathname;
 let compactSize;try{compactSize=JSON.parse(sessionStorage.getItem(compactSizeKey)||'null');}catch{compactSize=null;}
 function viewport(){try{return window.parent.innerHeight;}catch{return screen.availHeight;}}
 function viewportKey(){try{return window.parent.innerWidth+'x'+window.parent.innerHeight;}catch{return screen.availWidth+'x'+screen.availHeight;}}
 // Shared per-card height, independent of captions, summaries and row count.
-function compactRowHeight(){return Math.max(215,Math.min(300,Math.round(viewport()*.27)));}
+function compactRowHeight(){return Math.round(Math.max(215,Math.min(300,Math.round(viewport()*.27)))*compactScale);}
 function expandedHeight(){return Math.min(780,Math.max(360,Math.round(viewport()*.82)),Math.max(200,viewport()-100));}
 function frameHeight(height){if(lastHeight===height)return;lastHeight=height;send('streamlit:setFrameHeight',{height});}
 function saveExpanded(id){expandedId=id;if(id)sessionStorage.setItem(storageKey,id);else sessionStorage.removeItem(storageKey);}
-function rememberCompact(height){compactSize={height,viewport:viewportKey(),rows:Math.max(1,Math.ceil(entries.length/columns))};sessionStorage.setItem(compactSizeKey,JSON.stringify(compactSize));}
+function rememberCompact(height){compactSize={height,viewport:viewportKey(),rows:Math.max(1,Math.ceil(entries.length/columns)),scale:compactScale};sessionStorage.setItem(compactSizeKey,JSON.stringify(compactSize));}
 function centerExpanded(){
  if(!expandedId||centerQueued)return;centerQueued=true;
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -38,7 +38,7 @@ function centerExpanded(){
 }
 function size(){
  const rows=Math.max(1,Math.ceil(entries.length/columns));
-  if(compactSize?.viewport!==viewportKey()||compactSize?.rows!==rows)compactSize=null;
+  if(compactSize?.viewport!==viewportKey()||compactSize?.rows!==rows||compactSize?.scale!==compactScale)compactSize=null;
   const natural=rows*compactRowHeight()+(rows-1)*5;
   let visible=true;try{const frame=window.frameElement;visible=frame?frame.getBoundingClientRect().width>0:document.documentElement.clientWidth>0;}catch{}
  if(expandedId&&!compactSize&&visible)rememberCompact(natural);
@@ -263,6 +263,7 @@ async function render(args){
   busy=true;
    try{
     columns=args.columns===2?2:3;
+   compactScale=Number(args.chart_scale)>0?Number(args.chart_scale):1;
    displayRevisions=args.show_revisions!==false;displayLevels=args.show_levels!==false;
   if(expandedId&&!args.cards.some(item=>item.id===expandedId))saveExpanded(null);
   for(const entry of entries)Plotly.purge(entry.plot);
@@ -296,7 +297,7 @@ async function render(args){
 async function schedule(args){queued=args;if(busy)return;while(queued){const next=queued;queued=null;await render(next);}}
 window.addEventListener('message',event=>{
  if(event.data.type!=='streamlit:render')return;
-  const signature=JSON.stringify([event.data.args.cards,event.data.args.show_revisions!==false,event.data.args.show_levels!==false,event.data.args.columns||3]);
+  const signature=JSON.stringify([event.data.args.cards,event.data.args.show_revisions!==false,event.data.args.show_levels!==false,event.data.args.columns||3,event.data.args.chart_scale||1]);
  if(signature===lastSignature){size();return;}
  lastSignature=signature;schedule(event.data.args);
 });

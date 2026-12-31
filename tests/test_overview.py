@@ -74,7 +74,8 @@ class OverviewTests(unittest.TestCase):
         self.assertEqual([t.label for t in app.tabs],['Overview','Wind','Solar','Temperatures','Ensemble Risk & Probability'])
         specs=[json.loads(c.proto.json_args) for c in app.tabs[0].get('component_instance')]
         grid=next(s for s in specs if 'cards' in s)
-        self.assertEqual(grid['columns'],2);self.assertEqual(len(grid['cards']),6)
+        self.assertEqual(grid['columns'],2);self.assertEqual(grid['chart_scale'],overview_view.CHART_SCALE)
+        self.assertGreater(overview_view.CHART_SCALE,1);self.assertEqual(len(grid['cards']),6)
         self.assertTrue(all(c['metric']!='bmrs' for c in grid['cards']))
         for overview_index,tab_index in ((0,3),(2,1),(4,2)):
             source=next(json.loads(c.proto.json_args) for c in app.tabs[tab_index].get('component_instance') if 'cards' in json.loads(c.proto.json_args))
@@ -88,6 +89,9 @@ class OverviewTests(unittest.TestCase):
         source=(backend.APP_DIR/'country_grid_frontend/index.html').read_text(encoding='utf-8')
         self.assertIn('columns=args.columns===2?2:3',source)
         self.assertIn('Math.ceil(entries.length/columns)',source)
+        self.assertIn('compactScale=Number(args.chart_scale)>0?Number(args.chart_scale):1',source)
+        self.assertIn('*compactScale',source)
+        self.assertIn('compactSize?.scale!==compactScale',source)
         self.assertFalse((backend.APP_DIR/'tightness.py').exists());self.assertFalse((backend.APP_DIR/'tightness_view.py').exists())
 
 if __name__=='__main__':unittest.main()

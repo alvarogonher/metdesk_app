@@ -126,11 +126,11 @@ def run(day,shared=None):
     st.dataframe(temperature_table.styled(visible,columns),hide_index=True,width='stretch',height=min(700,35*(len(frame)+1)),column_config=config)
     if any(p['partial'] for p in products):st.caption('Covered products use only the explicitly labelled common delivery dates, equally for current levels and revisions. They are not full-tenor comparisons; no missing day or weekend is filled.')
     if any(p['earlier_baseline'] for p in products):st.caption('Longer tenors labelled earlier 0z use that separately selected 0z forecast and its own earlier references—not a 6z update. Daily run lines remain unstitched. Covered Bal-Wk is only the actual labelled delivery dates.')
-    st.caption('Table: red warmer / blue cooler · zero white · missing neutral · one shared °C scale. Charts use the shared Wind palette (EC ENS blue) and black delta labels. Changes shown to one decimal; calculations retain full precision.')
+    st.caption('Table: green higher / red lower · zero white · missing neutral · one shared °C scale. Charts use the shared Wind palette (EC ENS blue) and black delta labels. Changes shown to one decimal; calculations retain full precision.')
     export=frame.drop(columns='Flag').copy();export[columns]=export[columns].round(1)
     export[columns]=export[columns].mask(export[columns].eq(0),0.)
     st.download_button('Download temperature revisions CSV',export.to_csv(index=False,float_format='%.1f').encode(),file_name='metdesk_temperature_revisions.csv',mime='text/csv',key='temperature_download')
-    st.caption('Newest selected initialization: '+max(picks)+' · cached retrieval '+data['retrievedAt']+'. Raw runs are never stitched; revision bars use the most recent earlier selected complete day, not the seasonal norm. Summary arrows: green higher / red lower; table colours: red warmer / blue cooler. Neither is a PnL signal.')
+    st.caption('Newest selected initialization: '+max(picks)+' · cached retrieval '+data['retrievedAt']+'. Raw runs are never stitched; revision bars use the most recent earlier selected complete day, not the seasonal norm. Summary arrows: green higher / red lower; table colours: green higher / red lower. Neither is a PnL signal.')
     if data['warnings']:st.caption(str(len(data['warnings']))+' temperature input request(s) unavailable; missing values remain blank.')
     summaries={}
     for code in source.SCOPES:

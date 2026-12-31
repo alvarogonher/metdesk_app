@@ -37,11 +37,11 @@ def rows(data,plans,products,numeric=False):
 
 
 def gradient(value,limit,metric='wind'):
-    """One symmetric signed-GW scale, with a neutral zero and missing cells."""
+    """One symmetric signed scale: green positive, red negative, neutral zero."""
     if value is None or not math.isfinite(float(value)):
         return 'background-color: #f1f3f5; color: #64748b'
     value=float(value)
-    endpoint=((249,158,66) if value>=0 else (99,160,230)) if metric=='solar' else ((99,190,123) if value>=0 else (248,105,107))
+    endpoint=(99,190,123) if value>=0 else (248,105,107)
     intensity=min(abs(value)/limit,1.) if limit>0 else 0.
     rgb=tuple(round(255+(channel-255)*intensity) for channel in endpoint)
     return 'background-color: #'+''.join(f'{channel:02x}' for channel in rgb)+'; color: #172033'
@@ -55,13 +55,7 @@ def format_revision(value):
 def styled(frame,columns,metric='wind'):
     values=[float(v) for name in columns for v in frame[name] if v is not None and math.isfinite(float(v))]
     limit=max((abs(value) for value in values),default=0.)
-    def solar_format(v):
-        if v is None or not math.isfinite(float(v)):return 'Unavailable'
-        marker='🟠' if v>1e-9 else '🔵' if v<-1e-9 else '⚪'
-        rounded=round(float(v),1)
-        return marker+' '+('0.0' if rounded==0 else f'{rounded:+.1f}')
-    formatter=solar_format if metric=='solar' else format_revision
-    styler=frame.style.format({name:formatter for name in columns},na_rep='Unavailable')
+    styler=frame.style.format({name:format_revision for name in columns},na_rep='Unavailable')
     if columns:
         styler=styler.apply(lambda cells:cells.map(lambda value:gradient(value,limit,metric)),axis=None,subset=columns)
     return styler

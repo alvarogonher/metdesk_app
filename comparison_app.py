@@ -348,7 +348,7 @@ def wind_view(refresh_date,metric='wind',shared=None,payload=None,selected=None)
         if metric=='renewables':
             st.caption('Wind + solar · daily-average GW. NWE uses FR/DE/NL/BE/DK for both fuels; UK and Ireland excluded. A missing fuel or required country remains unavailable. Bands sum matching audited member IDs at the same model/issue before percentiles; the norm is the sum of separate supplier normals, not an official combined normal.')
         if metric=='solar':
-            st.caption('Solar generation · PowerGen daily-average MW converted to GW, not CWG irradiance or a noon power snapshot. Chart colours match Wind models (EC ENS blue); summary arrows are green higher / red lower, tables retain orange sunnier / blue less sunny markers. NWE is the strict five-country FR/DE/NL/BE/DK sum; Ireland and UK excluded.')
+            st.caption('Solar generation · PowerGen daily-average MW converted to GW, not CWG irradiance or a noon power snapshot. Chart colours match Wind models (EC ENS blue); summary arrows and table markers/colours are green higher / red lower. NWE is the strict five-country FR/DE/NL/BE/DK sum; Ireland and UK excluded.')
             missing_countries=country_view.missing_nwe_constituents(payload,all_runs,selected_sources)
             regional_available=any(v is not None for issue,enabled in selected_sources.items() for model in enabled for v in all_runs[issue]['models'][model]['scopes'].get('NWE',[]))
             if missing_countries:
@@ -387,7 +387,7 @@ def wind_view(refresh_date,metric='wind',shared=None,payload=None,selected=None)
                 st.dataframe(style,hide_index=True,width='stretch',height=min(700,35*(len(frame)+1)),
                     column_config={'Flag':st.column_config.ImageColumn('',width=40,pinned=True),
                                    'Country':st.column_config.TextColumn('Country',width=110,pinned=True)})
-                st.caption(('Orange sunnier / blue less sunny' if metric=='solar' else 'Green + / red −')+' · zero white · missing neutral · one shared GW scale.')
+                st.caption('Green + / red − · zero white · missing neutral · one shared GW scale.')
                 export=frame.drop(columns='Flag')
                 if metric=='renewables':export=export.assign(**{'NWE definition':'FR/DE/NL/BE/DK; UK and Ireland excluded','Wind source retrieval':payload['sourceRetrievals']['wind'],'Solar source retrieval':payload['sourceRetrievals']['solar']})
                 st.download_button('Download selected country/model revisions CSV',export.to_csv(index=False).encode(),

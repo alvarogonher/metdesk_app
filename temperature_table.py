@@ -1,4 +1,4 @@
-"""Wind-style country revision table, with temperature-specific colours/units."""
+"""Wind-style country revision table, green positive / red negative."""
 import math
 TABLE_ORDER=('NWE ex-UK','Germany','UK','France','Spain','Netherlands','Italy','Denmark','Belgium & Luxembourg','Ireland')
 
@@ -14,12 +14,12 @@ def number(value):
 def formatted(value):
     text=number(value)
     if text=='Unavailable':return text
-    marker='🔴' if value>1e-9 else '🔵' if value<-1e-9 else '⚪'
+    marker='🟢' if value>1e-9 else '🔴' if value<-1e-9 else '⚪'
     return marker+' '+text
 
 def gradient(value,limit):
     if value is None or not math.isfinite(float(value)):return 'background-color: #f1f3f5; color: #64748b'
-    endpoint=(248,105,107) if value>=0 else (99,160,230)
+    endpoint=(99,190,123) if value>=0 else (248,105,107)
     intensity=min(abs(value)/limit,1.) if limit else 0.
     rgb=tuple(round(255+(c-255)*intensity) for c in endpoint)
     return 'background-color: #'+''.join(f'{c:02x}' for c in rgb)+'; color: #172033'

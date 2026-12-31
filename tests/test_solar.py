@@ -54,9 +54,12 @@ class SolarTests(unittest.TestCase):
         self.assertEqual(backend.snapshots(),[old]);self.assertEqual(backend.snapshots('solar'),[])
     def test_solar_style_and_header_have_solar_units_and_direction_colours(self):
         self.assertEqual(summary_copy.update_heading('Solar','UK','2026-12-14T00:00:00Z'),'Solar update ☀️ — 14 Dec, EC ENS UK 0z versus reference unavailable:')
-        self.assertIn('#f99e42',model_revisions.gradient(1,1,'solar'))
-        self.assertIn('#63a0e6',model_revisions.gradient(-1,1,'solar'))
-        self.assertIn('#63be7b',model_revisions.gradient(1,1))
+        self.assertIn('#63be7b',model_revisions.gradient(1,1,'solar'))
+        self.assertIn('#f8696b',model_revisions.gradient(-1,1,'solar'))
+        self.assertEqual(model_revisions.gradient(1,1,'solar'),model_revisions.gradient(1,1))
+        self.assertEqual(model_revisions.gradient(-1,1,'solar'),model_revisions.gradient(-1,1))
+        self.assertNotIn('#f99e42',model_revisions.gradient(1,1,'solar'))
+        self.assertNotIn('#63a0e6',model_revisions.gradient(-1,1,'solar'))
     def test_control_state_is_namespaced(self):
         root={'selected_model_runs':['wind']};state=NamespacedState(root,'solar_')
         state['selected_model_runs']=['solar'];state.setdefault('member_band',True)

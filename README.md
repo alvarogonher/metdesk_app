@@ -747,7 +747,9 @@ six-country-solar and solar-orange-chart descriptions below.
   Delta labels are black, signed one-decimal values; calculations keep full
   precision and rounded zero is0.0. Solar/temperature labels use explicit
   data-coordinate annotations to remain visible in compact and expanded cards.
-  Directional summary/table colours remain separate from model chart colours.
+  Directional summary/table colours remain separate from model chart colours;
+  all country table deltas use green positive / red negative (no solar orange
+  or blue, no temperature red-positive / blue-negative).
 - Temperature daily charts explicitly use a date axis, enabling the same pale
   weekend background as Wind/Solar. Shading is confined to the daily subplot.
 - Beyond selected6z coverage, Wind/Solar use selected same-day0z versus selected
@@ -797,8 +799,8 @@ different process and are not counted by this app's in-memory budget.
 Client-side tabs now appear as **Wind / Solar / Temperatures**. Solar reuses the
 generation dashboard structure: country grid and expanded charts, exact-run
 model/member selectors, copyable UK/region summaries, tenor levels/revisions,
-seasonal norm and shaded revision table/CSV. Positive solar revisions are orange;
-negative revisions blue. Solar values are shown to three decimal GW precision so
+seasonal norm and shaded revision table/CSV. Positive solar revisions are green;
+negative revisions red, matching the other country tables. Solar values are shown to three decimal GW precision so
 small winter changes remain visible; calculations retain full precision.
 
 Solar uses `https://api.metdesk.com/get/metdesk/powergen/v2/forecasts` with
@@ -862,8 +864,8 @@ Mean-run lines, bands, P50 and seasonal norm keep their legend entries.
 
 The temperature revision table now mirrors Wind: pinned flag/country columns,
 NWE/Germany/UK-first order, model and selected initialization, dated tenor columns,
-signed one-decimal changes and one symmetric raw°C colour scale. Red=warmer,
-blue=cooler, white=zero, missing=neutral/Unavailable. Calculation precision is
+signed one-decimal changes and one symmetric raw°C colour scale. Green=higher/warmer,
+red=lower/cooler, white=zero, missing=neutral/Unavailable. Calculation precision is
 unchanged. Temperature summary/bar/table changes display one decimal; CSV revision
 values are exported to one decimal too. Rounded zero never displays as negative0.0.
 
@@ -875,7 +877,7 @@ Temperature uses `🌡️ Temperature update` with the same region/model/date sy
 All dates/references come from actual selected sources, not fixed example dates.
 
 Temperature summary tenors and movements are bold in the displayed/rich-copy
-formats. Red🔴=warmer, blue🔵=cooler, grey⚪=unchanged. Rows without a complete
+formats. Green🟢=higher/warmer, red🔴=lower/cooler, grey⚪=unchanged. Rows without a complete
 current/reference comparison have no bullet. Unavailable tenors can remain bold
 without implying numerical availability. Forecast calculations are unchanged.
 
@@ -930,6 +932,8 @@ Wind and Temperature use the same per-card height rule (27% of viewport, bounded
 but individual cards are identical; text above the grid no longer changes sizing.
 Expanded sizing/centering and restoration are shared too. Cache versionv8 resets
 old sizes; Wind componentv7 and Temperaturev2 load the revised frontend.
+Overview passes `chart_scale=1.25`, enlarging only its two-column cards by 25%
+while the source grids keep the shared 27%/206–300px rule.
 
 Temperature now has a bordered two-column copyable EC ENS summary section above
 the grid, default UK/Germany, with sidebar Summary country/Compare country choices.
@@ -972,7 +976,7 @@ does not refresh. Data remain in RAM only; scheduled Slack alerts are unchanged.
   its card remains explicitly unavailable, not zero or another country's data.
 - Temperature bands use complete returned perturbed members only and exclude
   control. No wind GW conversion, national-wind quality heuristic or implied
-  seasonal-temperature norm is applied. Red=warmer, blue=colder, not PnL.
+  seasonal-temperature norm is applied. Green=higher/warmer, red=lower/colder, not PnL.
 - Existing scheduled EC wind-only Slack alerts are unchanged.
 
 The UI now has **Countries only**. The former Comparison tab and its paired
